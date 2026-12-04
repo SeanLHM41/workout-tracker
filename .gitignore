@@ -1,0 +1,5 @@
+#Ignore all local environment files
+.env*
+
+#Dependencies
+node_modules/
