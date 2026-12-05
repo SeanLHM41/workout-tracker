@@ -8,8 +8,17 @@ const port = process.env.PORT;
 
 app.use(express.json());
 
+app.get('/health', async(req, res,) => {
+    const result = await pool.query('SELECT current_database()');
+    res.status(200).json({
+        status: 'OK',
+        uptime: `${Math.round(process.uptime())} seconds`,
+        database: result.rows
+    })
+})
 
-app.get('/users', async (req, res, next) => {
+
+app.get('/users', async (req, res) => {
     const result = await pool.query('SELECT * FROM users');
     res.json(result.rows);
 })
