@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import pool from './db/pool.js';
 import userRoutes from './route/userRoutes.js';
+import exerciseRoutes from './route/exerciseRoutes.js';
 
 
 const app = express();
@@ -10,6 +11,7 @@ const port = process.env.PORT;
 app.use(express.json());
 
 app.use('/users', userRoutes);
+app.use('/exercises', exerciseRoutes);
 
 app.get('/health', async(req, res,) => {
     const result = await pool.query('SELECT current_database()');

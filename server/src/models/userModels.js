@@ -6,6 +6,6 @@ export const getAllUsers = async () => {
 }
 
 export const getUserById = async (id) => {
-    const results = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
-    return results.rows[0];
+    const result = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
+    return result.rows[0];
 }
