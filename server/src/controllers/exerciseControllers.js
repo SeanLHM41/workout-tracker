@@ -36,6 +36,8 @@ export const getExercise = async (req,res) => {
 export const addExercise = async (req, res) => {
     const { name, category } = req.body ?? {};
 
+    const regex = /^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/;
+
     // Name: required, text, not blank, 50 characters max
     if (typeof name !== 'string' || name.trim() === '') {
         const err = new Error('Exercise name is required');
@@ -47,6 +49,12 @@ export const addExercise = async (req, res) => {
 
     if (trimmedName.length > 50) {
         const err = new Error('Exercise name must be 50 characters or fewer');
+        err.status = 400;
+        throw err;
+    }
+
+    if(!regex.test(trimmedName)){
+        const err = new Error('Exercise name can only contain letters, spaces, hyphens and apostrophes');
         err.status = 400;
         throw err;
     }
