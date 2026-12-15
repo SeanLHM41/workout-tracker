@@ -1,4 +1,4 @@
-    import { createWorkout, getWorkoutsByUser, getWorkoutById} from "../models/workoutModel.js";
+    import { createWorkout, getWorkoutsByUser, getWorkoutById, getSetsByWorkout, deleteWorkout} from "../models/workoutModel.js";
 
 
     export const addWorkout = async (req, res) => {
@@ -81,9 +81,36 @@
             err.status = 404;
             throw err;
         }
+
+        const sets = await getSetsByWorkout(id);
     
         res.status(200).json({
             success: true,
-            data: workout
+            data: {...workout, sets}
         });
     }
+
+    export const removeWorkout = async (req, res) => {
+
+        const id = Number(req.params.id);
+        const userId = req.userId;
+
+        if(!Number.isInteger(id) || id <= 0){
+
+            const err = new Error('Workout id must be a positive whole number');
+            err.status = 400;
+            throw err;
+        }
+
+        const workout = await deleteWorkout(id, userId);
+
+        if(!workout){
+
+            const err = new Error('Workout not found');
+            err.status = 404;
+            throw err;
+        }
+
+        res.status(204).send();
+    }
+
