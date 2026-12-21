@@ -1,5 +1,5 @@
 import { getExerciseById } from "../models/exerciseModels.js";
-import { createSet} from "../models/setModels.js";
+import { createSet, deleteSet} from "../models/setModels.js";
 import { getWorkoutById } from '../models/workoutModel.js';
 
 // Creates an error with a status, for the error handler to send
@@ -81,4 +81,21 @@ export const addSet = async (req, res) => {
         success: true,
         data: newSet
     });
+};
+
+export const removeSet = async (req, res) => {
+    const id = Number(req.params.id);
+    const userId = req.userId;
+
+    if (!isPositiveInt(id)) {
+        throw httpError(400, 'Set id must be a positive whole number');
+    }
+
+    const set = await deleteSet(id, userId);
+
+    if (!set) {
+        throw httpError(404, 'Set not found');
+    }
+
+    res.status(204).send();
 };

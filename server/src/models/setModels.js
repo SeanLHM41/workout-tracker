@@ -9,3 +9,16 @@ export const createSet = async (workoutId, exerciseId, setNumber, weightKg, reps
     );
     return result.rows[0];
 };
+
+export const deleteSet = async (setId, userId) => {
+    const result = await pool.query(
+        `DELETE FROM sets
+         USING workouts
+         WHERE sets.id = $1
+           AND sets.workout_id = workouts.id
+           AND workouts.user_id = $2
+         RETURNING sets.id`,
+        [setId, userId]
+    );
+    return result.rows[0];
+};

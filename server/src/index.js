@@ -4,6 +4,7 @@ import pool from './db/pool.js';
 import userRoutes from './route/userRoutes.js';
 import exerciseRoutes from './route/exerciseRoutes.js';
 import workoutRoutes from './route/workoutRoutes.js';
+import setRoutes from './route/setRoutes.js';
 import requireAuth from './middleware/auth.js';
 
 
@@ -15,6 +16,7 @@ app.use(express.json());
 app.use('/users', userRoutes);
 app.use('/exercises',requireAuth, exerciseRoutes);
 app.use('/workouts', requireAuth, workoutRoutes);
+app.use('/sets', requireAuth, setRoutes);
 
 app.get('/health', async(req, res,) => {
     const result = await pool.query('SELECT current_database()');
