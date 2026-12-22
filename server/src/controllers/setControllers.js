@@ -1,5 +1,5 @@
-import { getExerciseById } from "../models/exerciseModels.js";
-import { createSet, deleteSet} from "../models/setModels.js";
+import { getExerciseById } from '../models/exerciseModels.js';
+import { createSet, deleteSet } from '../models/setModels.js';
 import { getWorkoutById } from '../models/workoutModel.js';
 
 // Creates an error with a status, for the error handler to send
@@ -11,21 +11,9 @@ const httpError = (status, message) => {
 
 const isPositiveInt = (value) => Number.isInteger(value) && value > 0;
 
-export const addSet = async (req, res) => {
-    const workoutId = Number(req.params.id);
-    const userId = req.userId;
-    const { exerciseId, setNumber, weightKg, reps, restSeconds, comment } = req.body ?? {};
-
-    // 1. Validate everything before touching the database
-    if (!isPositiveInt(workoutId)) {
-        throw httpError(400, 'Workout id must be a positive whole number');
-    }
-    if (!isPositiveInt(exerciseId)) {
-        throw httpError(400, 'exerciseId must be a positive whole number');
-    }
-    if (!isPositiveInt(setNumber)) {
-        throw httpError(400, 'setNumber must be a positive whole number');
-    }
+// Shared checks for the values you can set when adding OR editing a set.
+// Throws a 400 if anything is wrong, otherwise returns the cleaned values.
+const validateSetValues = ({ weightKg, reps, restSeconds, comment }) => {
     if (!isPositiveInt(reps)) {
         throw httpError(400, 'reps must be a positive whole number');
     }
@@ -55,6 +43,28 @@ export const addSet = async (req, res) => {
         }
     }
 
+    return { weightKg, reps, restSeconds: validRest, comment: validComment };
+};
+
+export const addSet = async (req, res) => {
+    const workoutId = Number(req.params.id);
+    const userId = req.userId;
+    const body = req.body ?? {};
+    const { exerciseId, setNumber } = body;
+
+    // 1. Validate everything before touching the database
+    if (!isPositiveInt(workoutId)) {
+        throw httpError(400, 'Workout id must be a positive whole number');
+    }
+    if (!isPositiveInt(exerciseId)) {
+        throw httpError(400, 'exerciseId must be a positive whole number');
+    }
+    if (!isPositiveInt(setNumber)) {
+        throw httpError(400, 'setNumber must be a positive whole number');
+    }
+
+    const values = validateSetValues(body);
+
     // 2. Check the workout is yours, and the exercise exists
     const workout = await getWorkoutById(workoutId, userId);
     if (!workout) {
@@ -69,7 +79,10 @@ export const addSet = async (req, res) => {
     // 3. Save it, turning a duplicate set number into a 409
     let newSet;
     try {
-        newSet = await createSet(workoutId, exerciseId, setNumber, weightKg, reps, validRest, validComment);
+        newSet = await createSet(
+            workoutId, exerciseId, setNumber,
+            values.weightKg, values.reps, values.restSeconds, values.comment
+        );
     } catch (err) {
         if (err.code === '23505') {
             throw httpError(409, `Set ${setNumber} already exists for ${exercise.name} in this workout`);
