@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../../src/api';
+import ExerciseForm from '../../src/ExerciseForm';
 import ExercisePicker from '../../src/ExercisePicker';
 import { dayDate, groupByExercise, parseRest, plural, rest, setsText, topSet, typeRest } from '../../src/format';
 import { c } from '../../src/theme';
-import { Button, Card, confirm, ErrorText, Icon, Input, Page, s, Status, T, useWide } from '../../src/ui';
+import { Button, Card, confirm, ErrorText, Icon, IconButton, Input, Page, s, Status, T, useWide } from '../../src/ui';
 
 // A row is one set. It has an id once it's ticked, which means it's saved in the database.
 const blankRow = (n) => ({ n, id: null, kg: '', reps: '', rest: '', comment: '', saved: null, busy: false });
+
+// The number saved with a set. Deleting a set leaves a gap, so the screen shows its position instead.
+const nextNumber = (rows) => (rows.at(-1)?.n ?? 0) + 1;
 
 const savedRow = (set) => {
   const row = {
@@ -22,11 +27,12 @@ const savedRow = (set) => {
   return { ...row, saved: JSON.stringify(payload(row)) };
 };
 
-const makeBlock = (exercise, sets = []) => {
-  const rows = sets.map(savedRow);
-  const target = exercise.last_sets.length || 3;
-  for (let n = 1; n <= target; n++) if (!rows.some((r) => r.n === n)) rows.push(blankRow(n));
-  return { id: exercise.id, name: exercise.name, last: exercise.last_sets, rows: rows.sort((a, b) => a.n - b.n) };
+// Adds empty rows up to last time's number of sets, unless the workout is already finished
+const makeBlock = (exercise, sets = [], finished = false) => {
+  const rows = sets.map(savedRow).sort((a, b) => a.n - b.n);
+  const target = finished ? 0 : exercise.last_sets.length || 3;
+  while (rows.length < target) rows.push(blankRow(nextNumber(rows)));
+  return { id: exercise.id, name: exercise.name, last: exercise.last_sets, rows };
 };
 
 // The grey suggestion in an empty box: your previous set's weight, and last time's reps
@@ -42,57 +48,61 @@ const hintFor = (block, i) => {
 };
 
 // What the API expects. Throws a readable message if a box doesn't make sense.
-function payload(row, hint = { kg: '', reps: '' }) {
+function payload(row, hint = { kg: '', reps: '' }, position = row.n) {
   const kg = row.kg.trim() || hint.kg;
   const reps = row.reps.trim() || hint.reps;
   const restSeconds = parseRest(row.rest);
-  if (kg === '' || !Number.isFinite(Number(kg.replace(',', '.')))) throw new Error(`Set ${row.n}: enter a weight in kg`);
-  if (!/^\d+$/.test(reps) || Number(reps) < 1) throw new Error(`Set ${row.n}: enter the number of reps`);
-  if (Number.isNaN(restSeconds)) throw new Error(`Set ${row.n}: write rest like 1:30`);
+  if (kg === '' || !Number.isFinite(Number(kg.replace(',', '.')))) throw new Error(`Set ${position}: enter a weight in kg`);
+  if (!/^\d+$/.test(reps) || Number(reps) < 1) throw new Error(`Set ${position}: enter the number of reps`);
+  if (Number.isNaN(restSeconds)) throw new Error(`Set ${position}: write rest like 1:30`);
   return { weightKg: Number(kg.replace(',', '.')), reps: Number(reps), restSeconds, comment: row.comment };
 }
 
-function SetRow({ row, hint, wide, onChange, onBlur, onTick }) {
+function SetRow({ row, position, hint, wide, onChange, onBlur, onTick, onDelete }) {
+  const done = row.id != null;
   // Leaving the rest box tidies it: '90' becomes '1:30'
   const leaveRest = () => {
     if (row.rest) onChange({ rest: rest(parseRest(row.rest)) });
     onBlur();
   };
   const box = (key, label, placeholder, flex) => (
-    <Input value={row[key]} editable={!row.busy} placeholder={placeholder} aria-label={`Set ${row.n} ${label}`}
-      inputMode={key === 'kg' ? 'decimal' : 'numeric'}
+    <Input value={row[key]} editable={!row.busy} placeholder={placeholder} aria-label={`Set ${position} ${label}`}
+      selectTextOnFocus inputMode={key === 'kg' ? 'decimal' : 'numeric'}
       onChangeText={(text) => onChange({ [key]: key === 'rest' ? typeRest(text) : text })} onBlur={key === 'rest' ? leaveRest : onBlur}
-      style={[{ height: 40, borderRadius: 10, paddingHorizontal: 4, textAlign: 'center', fontFamily: 'Inter_600SemiBold' }, flex]} />
+      style={[{ height: wide ? 40 : 48, borderRadius: 10, paddingHorizontal: 2, textAlign: 'center', fontFamily: 'Inter_600SemiBold' },
+        done && { backgroundColor: c.bg, borderColor: c.limeLine }, flex]} />
   );
   const comment = (
-    <Input value={row.comment} editable={!row.busy} placeholder="Add a comment" aria-label={`Set ${row.n} comment`} maxLength={200}
+    <Input value={row.comment} editable={!row.busy} placeholder="Add a comment…" aria-label={`Set ${position} comment`} maxLength={200}
       onChangeText={(text) => onChange({ comment: text })} onBlur={onBlur}
-      style={[{ height: wide ? 40 : 36, borderRadius: 10, paddingHorizontal: 12, backgroundColor: 'transparent', fontSize: 14 }, wide ? { flex: 1 } : { marginLeft: 32 }]} />
+      style={[{ flex: 1, height: 40, borderRadius: 10, paddingHorizontal: 12, backgroundColor: 'transparent' },
+        wide ? { fontSize: 14 } : { borderColor: 'transparent', paddingHorizontal: 4 }]} />
   );
-  const done = row.id != null;
+  const remove = <IconButton icon="trash" label={`Delete set ${position}`} disabled={row.busy} onPress={onDelete} style={{ height: 40 }} />;
   const size = (w) => (wide ? { width: w } : { flex: 1 });
   return (
-    <View style={{ gap: 6 }}>
-      <View style={[s.row, { gap: wide ? 10 : 8 }]}>
-        <T w={600} style={{ width: wide ? 30 : 24 }}>{row.n}</T>
+    <View style={!wide && { gap: 2, padding: 8, paddingBottom: 2, borderRadius: 14, borderWidth: 1, borderColor: done ? c.limeLine : c.border, backgroundColor: done ? c.limeSoft : 'transparent' }}>
+      <View style={[s.row, { gap: wide ? 10 : 6 }]}>
+        <T w="d700" size={wide ? 15 : 18} color={done ? c.lime : c.muted} style={{ width: wide ? 30 : 20, textAlign: wide ? 'left' : 'center' }}>{position}</T>
         {box('kg', 'weight in kg', hint.kg, size(84))}
         {box('reps', 'reps', hint.reps, size(72))}
         {box('rest', 'rest time', 'm:ss', size(80))}
         {wide && comment}
-        <Pressable role="checkbox" aria-checked={done} aria-label={`Set ${row.n} done`} disabled={row.busy} onPress={onTick}
-          style={{ width: 44, height: 40, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', opacity: row.busy ? 0.5 : 1,
+        <Pressable role="checkbox" aria-checked={done} aria-label={`Set ${position} done`} disabled={row.busy} onPress={onTick}
+          style={{ width: 44, height: wide ? 40 : 48, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', opacity: row.busy ? 0.5 : 1,
             borderColor: done ? c.lime : c.border, backgroundColor: done ? c.lime : c.raised }}>
           <Icon name="check" color={done ? c.onLime : c.faint} stroke={2.6} />
         </Pressable>
+        {wide && remove}
       </View>
-      {!wide && comment}
+      {!wide && <View style={[s.row, { paddingLeft: 24 }]}>{comment}{remove}</View>}
     </View>
   );
 }
 
 const Head = ({ wide }) => (
-  <View style={[s.row, { gap: wide ? 10 : 8 }]}>
-    {[['SET', wide ? 30 : 24], ['KG', wide && 84], ['REPS', wide && 72], ['REST', wide && 80], [wide ? 'COMMENT' : null], ['', 44]].map(([label, w], i) =>
+  <View style={[s.row, { gap: wide ? 10 : 6 }, !wide && { paddingHorizontal: 9, marginBottom: -4 }]}>
+    {[[wide ? 'SET' : '', wide ? 30 : 20], ['KG', wide && 84], ['REPS', wide && 72], ['REST', wide && 80], [wide ? 'COMMENT' : null], ['', 44], [wide ? '' : null, 44]].map(([label, w], i) =>
       label === null ? null : (
         <T key={i} size={12} w={600} color={c.muted}
           style={[w ? { width: w } : { flex: 1 }, i > 0 && i < 4 && { textAlign: 'center' }]}>{label}</T>
@@ -100,10 +110,21 @@ const Head = ({ wide }) => (
   </View>
 );
 
+// Minutes since you started, kept up to date while you train
+function Elapsed({ since }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  return <T size={13} color={c.muted}>{Math.max(0, Math.floor((now - new Date(since)) / 60000))} min</T>;
+}
+
 export default function Log() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const wide = useWide();
+  const insets = useSafeAreaInsets();
   const [workout, setWorkout] = useState(null);
   const [exercises, setExercises] = useState([]);
   const [blocks, setBlocks] = useState([]);
@@ -111,6 +132,7 @@ export default function Log() {
   const [note, setNote] = useState('');
   const [error, setError] = useState(null);
   const [picking, setPicking] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [leaving, setLeaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const queue = useRef(Promise.resolve());
@@ -119,7 +141,7 @@ export default function Log() {
     let current = true;
     Promise.all([api(`/workouts/${id}`), api(`/exercises?excludeWorkout=${id}`)]).then(([w, all]) => {
       if (!current) return;
-      const loaded = groupByExercise(w.sets).map((g) => makeBlock(all.find((e) => e.id === g.id), g.sets));
+      const loaded = groupByExercise(w.sets).map((g) => makeBlock(all.find((e) => e.id === g.id), g.sets, Boolean(w.finished_at)));
       setWorkout(w);
       setExercises(all);
       setBlocks(loaded);
@@ -144,7 +166,7 @@ export default function Log() {
   };
 
   const saveEdit = async (block, row) => {
-    const body = payload(row);
+    const body = payload(row, undefined, block.rows.findIndex((r) => r.n === row.n) + 1);
     if (JSON.stringify(body) === row.saved) return;
     await enqueue(() => api(`/sets/${row.id}`, { method: 'PUT', body }));
     patchRow(block.id, row.n, { saved: JSON.stringify(body) });
@@ -179,7 +201,7 @@ export default function Log() {
       }
       return;
     }
-    const body = payload(row, hintFor(block, i));
+    const body = payload(row, hintFor(block, i), i + 1);
     patchRow(block.id, row.n, { busy: true, kg: String(body.weightKg), reps: String(body.reps) });
     try {
       const set = await enqueue(() => api(`/workouts/${id}/sets`, { method: 'POST', body: { ...body, exerciseId: block.id, setNumber: row.n } }));
@@ -189,6 +211,26 @@ export default function Log() {
     }
   });
 
+  // Removes a set for good. An exercise with no sets left goes too.
+  const removeSet = async (block, row, i) => {
+    const filled = row.id != null || row.kg || row.reps || row.rest || row.comment;
+    if (filled && !(await confirm(`Delete set ${i + 1} of ${block.name}?`, 'Delete'))) return;
+    await attemptTo(async () => {
+      if (row.id != null) {
+        patchRow(block.id, row.n, { busy: true });
+        try {
+          await enqueue(() => api(`/sets/${row.id}`, { method: 'DELETE' }));
+        } catch (err) {
+          patchRow(block.id, row.n, { busy: false });
+          throw err;
+        }
+      }
+      setBlocks((all) => all
+        .map((b) => (b.id !== block.id ? b : { ...b, rows: b.rows.filter((r) => r.n !== row.n) }))
+        .filter((b) => b.rows.length > 0));
+    });
+  };
+
   const addExercise = (exercise) => {
     setPicking(false);
     if (!exercises.some((e) => e.id === exercise.id)) setExercises((all) => [...all, exercise]);
@@ -196,8 +238,20 @@ export default function Log() {
     setOpen(exercise.id);
   };
 
+  const exerciseChanged = (changed) => {
+    setExercises((all) => all.map((e) => (e.id === changed.id ? { ...e, ...changed } : e)));
+    setBlocks((all) => all.map((b) => (b.id === changed.id ? { ...b, name: changed.name } : b)));
+    setEditing(null);
+  };
+
+  const exerciseDeleted = (exerciseId) => {
+    setExercises((all) => all.filter((e) => e.id !== exerciseId));
+    setBlocks((all) => all.filter((b) => b.id !== exerciseId));
+    setEditing(null);
+  };
+
   const addSet = (block) =>
-    setBlocks((all) => all.map((b) => (b.id !== block.id ? b : { ...b, rows: [...b.rows, blankRow(b.rows.at(-1).n + 1)] })));
+    setBlocks((all) => all.map((b) => (b.id !== block.id ? b : { ...b, rows: [...b.rows, blankRow(nextNumber(b.rows))] })));
 
   const finish = async () => {
     const rows = blocks.flatMap((b) => b.rows);
@@ -222,6 +276,9 @@ export default function Log() {
     else setLeaving(false);
   };
 
+  const allRows = blocks.flatMap((b) => b.rows);
+  const doneCount = allRows.filter((r) => r.id != null).length;
+  const finishTitle = workout.finished_at ? 'Done' : wide ? 'Finish workout' : 'Finish';
   const count = (b) => `${b.rows.filter((r) => r.id != null).length} of ${plural(b.rows.length, 'set')}`;
 
   const noteBox = wide ? (
@@ -232,18 +289,35 @@ export default function Log() {
     </Card>
   ) : (
     <Input aria-label="Session note" placeholder="Add a note for this session" maxLength={500} value={note} onChangeText={setNote}
-      onBlur={() => attemptTo(saveNote)} style={{ backgroundColor: c.card, fontSize: 15 }} />
+      onBlur={() => attemptTo(saveNote)} style={{ backgroundColor: c.card }} />
+  );
+
+  // Phones: progress and Finish stay within reach of your thumb
+  const footer = !wide && (
+    <View style={{ borderTopWidth: 1, borderColor: c.border, backgroundColor: c.side }}>
+      <View style={{ height: 3, backgroundColor: c.raised }}>
+        <View style={{ height: 3, width: `${allRows.length ? (doneCount / allRows.length) * 100 : 0}%`, backgroundColor: c.lime }} />
+      </View>
+      <View style={[s.between, { paddingTop: 12, paddingHorizontal: 20, paddingBottom: 12 + insets.bottom }]}>
+        <View style={{ gap: 2 }}>
+          <T w="d600" size={17}>{doneCount} of {plural(allRows.length, 'set')}</T>
+          {!workout.finished_at && <Elapsed since={workout.started_at} />}
+        </View>
+        <Button height={48} title={finishTitle} disabled={leaving} onPress={finish} style={{ minWidth: 140 }} />
+      </View>
+    </View>
   );
 
   return (
-    <Page gap={wide ? 24 : 12}>
+    <Page gap={wide ? 24 : 12} footer={footer}>
       <View style={[s.between, wide && { alignItems: 'flex-end' }]}>
         <View style={{ flex: 1, gap: 4 }}>
           <T size={14} color={c.muted}>{dayDate(workout.workout_date)} · {workout.finished_at ? 'finished' : 'in progress'}</T>
-          <T role="heading" aria-level={1} w="d700" size={wide ? 34 : 24}>{workout.name ?? 'Workout'}</T>
+          <T role="heading" aria-level={1} w="d700" size={wide ? 34 : 28}>{workout.name ?? 'Workout'}</T>
         </View>
-        <Button kind="outline" title="Discard" disabled={leaving} onPress={discard} />
-        <Button title={wide ? 'Finish workout' : 'Finish'} disabled={leaving} onPress={finish} />
+        {wide ? <Button kind="outline" title={workout.finished_at ? 'Delete workout' : 'Discard'} disabled={leaving} onPress={discard} />
+          : <IconButton icon="trash" label="Delete workout" disabled={leaving} onPress={discard} style={{ backgroundColor: c.card }} />}
+        {wide && <Button title={finishTitle} disabled={leaving} onPress={finish} />}
       </View>
       <ErrorText>{error}</ErrorText>
 
@@ -253,29 +327,33 @@ export default function Log() {
           {blocks.map((b) => {
             const isOpen = b.id === open;
             const last = b.last.length > 0;
+            const own = exercises.find((e) => e.id === b.id && e.is_custom);
             return (
               <Card key={b.id} style={{ padding: wide ? 20 : 14, gap: 12 }}>
-                <Pressable role="button" aria-expanded={isOpen} onPress={() => setOpen(isOpen ? null : b.id)} style={s.between}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <T role="heading" aria-level={2} w="d600" size={wide ? 20 : 18} color={isOpen ? c.lime : c.text}>{b.name}</T>
-                    <T size={13} color={c.muted}>
-                      {isOpen
-                        ? last ? `Last time: ${setsText(b.last)}` : 'First time doing this one'
-                        : count(b) + (last ? ` · last time ${setsText([topSet(b.last)])}` : '')}
-                    </T>
-                  </View>
-                  <Icon name={isOpen ? 'up' : 'down'} color={c.muted} />
-                </Pressable>
+                <View style={s.row}>
+                  <Pressable role="button" aria-expanded={isOpen} onPress={() => setOpen(isOpen ? null : b.id)} style={[s.between, { flex: 1, minWidth: 0 }]}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <T role="heading" aria-level={2} w="d600" size={wide ? 20 : 18} color={isOpen ? c.lime : c.text}>{b.name}</T>
+                      <T size={13} color={c.muted}>
+                        {isOpen
+                          ? last ? `Last time: ${setsText(b.last)}` : 'First time doing this one'
+                          : count(b) + (last ? ` · last time ${setsText([topSet(b.last)])}` : '')}
+                      </T>
+                    </View>
+                    <Icon name={isOpen ? 'up' : 'down'} color={c.muted} />
+                  </Pressable>
+                  {own && <IconButton icon="edit" label={`Edit ${b.name}`} onPress={() => setEditing(own)} style={{ marginRight: -8 }} />}
+                </View>
                 {isOpen && (
                   <>
                     <Head wide={wide} />
                     {b.rows.map((r, i) => (
-                      <SetRow key={r.n} row={r} hint={hintFor(b, i)} wide={wide}
+                      <SetRow key={r.n} row={r} position={i + 1} hint={hintFor(b, i)} wide={wide}
                         onChange={(changes) => patchRow(b.id, r.n, changes)}
                         onBlur={() => r.id != null && attemptTo(() => saveEdit(b, r))}
-                        onTick={() => tick(b, r, i)} />
+                        onTick={() => tick(b, r, i)} onDelete={() => removeSet(b, r, i)} />
                     ))}
-                    <Button kind="soft" height={40} title="+ Add set" style={wide && { alignSelf: 'flex-start' }} onPress={() => addSet(b)} />
+                    <Button kind="soft" height={wide ? 40 : 46} title="+ Add set" style={wide && { alignSelf: 'flex-start' }} onPress={() => addSet(b)} />
                   </>
                 )}
               </Card>
@@ -303,8 +381,9 @@ export default function Log() {
 
       {picking && (
         <ExercisePicker title="Add exercise" allowCreate exercises={exercises.filter((e) => !blocks.some((b) => b.id === e.id))}
-          onPick={addExercise} onClose={() => setPicking(false)} />
+          onPick={addExercise} onChanged={exerciseChanged} onDeleted={exerciseDeleted} onClose={() => setPicking(false)} />
       )}
+      {editing && <ExerciseForm exercise={editing} onSaved={exerciseChanged} onDeleted={exerciseDeleted} onClose={() => setEditing(null)} />}
     </Page>
   );
 }

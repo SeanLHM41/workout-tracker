@@ -5,7 +5,7 @@ import pool from "../db/pool.js";
 export const getAllExercises = async (userId, excludeWorkoutId = null) => {
     const results = await pool.query(
         `SELECT
-            e.id, e.name, e.category,
+            e.id, e.name, e.category, e.user_id IS NOT NULL AS is_custom,
             last.workout_date AS last_date,
             COALESCE(last.sets, '[]') AS last_sets
          FROM exercises e
@@ -82,6 +82,20 @@ export const findExerciseByName = async (name, userId) => {
 }
 
 export const createExercise = async (name, category, userId) => {
-    const result = await pool.query('INSERT INTO exercises (name, category, user_id) VALUES ($1, $2, $3) RETURNING id, name, category', [name, category, userId]);
+    const result = await pool.query('INSERT INTO exercises (name, category, user_id) VALUES ($1, $2, $3) RETURNING id, name, category, true AS is_custom', [name, category, userId]);
+    return result.rows[0];
+}
+
+// Both only touch the user's own exercises, never the built-in ones
+export const updateExercise = async (id, userId, name, category) => {
+    const result = await pool.query(
+        'UPDATE exercises SET name = $3, category = $4 WHERE id = $1 AND user_id = $2 RETURNING id, name, category, true AS is_custom',
+        [id, userId, name, category]
+    );
+    return result.rows[0];
+}
+
+export const deleteExercise = async (id, userId) => {
+    const result = await pool.query('DELETE FROM exercises WHERE id = $1 AND user_id = $2 RETURNING id', [id, userId]);
     return result.rows[0];
 }

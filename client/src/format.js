@@ -9,9 +9,14 @@ export const toDate = (text) => {
 };
 
 // Today where the user is, as 'YYYY-MM-DD'
-export const today = () => {
-  const d = new Date();
-  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+const isoDate = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+export const today = () => isoDate(new Date());
+
+// Monday to Sunday of this week, as 'YYYY-MM-DD'
+export const thisWeek = () => {
+  const now = new Date();
+  const monday = now.getDate() - ((now.getDay() + 6) % 7);
+  return DAYS.map((_, i) => isoDate(new Date(now.getFullYear(), now.getMonth(), monday + i)));
 };
 
 export const longDate = (d) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;

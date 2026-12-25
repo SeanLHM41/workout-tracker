@@ -68,14 +68,16 @@ const Sidebar = ({ path }) => (
 
 const Tabs = ({ path, bottom }) => (
   <View role="navigation" aria-label="Main"
-    style={{ flexDirection: 'row', height: 66 + bottom, paddingBottom: bottom, borderTopWidth: 1, borderColor: c.border, backgroundColor: c.side }}>
+    style={{ flexDirection: 'row', height: 70 + bottom, paddingBottom: bottom, borderTopWidth: 1, borderColor: c.border, backgroundColor: c.side }}>
     {TABS.map((t) => {
       const on = t.match(path);
       return (
         <LinkBox key={t.href} href={t.href} aria-current={on ? 'page' : undefined}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-          <Icon name={t.icon} size={22} color={on ? c.lime : c.muted} />
-          <T w={500} size={12} color={on ? c.lime : c.muted}>{t.label}</T>
+          <View style={{ paddingHorizontal: 18, paddingVertical: 4, borderRadius: 16, backgroundColor: on ? c.limeSoft : 'transparent' }}>
+            <Icon name={t.icon} size={22} color={on ? c.lime : c.muted} />
+          </View>
+          <T w={on ? 600 : 500} size={12} color={on ? c.lime : c.muted}>{t.label}</T>
         </LinkBox>
       );
     })}

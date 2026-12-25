@@ -10,10 +10,10 @@ import { Card, H1, H2, Icon, LinkBox, Page, s, Status, T, useWide } from '../src
 
 const RANGES = { '1M': 'in the last month', '3M': 'in the last 3 months', '1Y': 'in the last year', All: 'in total' };
 
-const Stat = ({ label, value, note, color }) => (
-  <Card style={{ flexGrow: 1, flexBasis: 140, padding: 16, gap: 4 }}>
+const Stat = ({ label, value, note, color, hero }) => (
+  <Card style={[{ flexGrow: 1, flexBasis: hero ? '100%' : 140, padding: 16, gap: 4 }, hero && { backgroundColor: c.limeSoft, borderColor: c.limeLine }]}>
     <T size={13} color={c.muted}>{label}</T>
-    <T w="d700" size={24} color={color}>{value}</T>
+    <T w="d700" size={hero ? 34 : 24} color={color}>{value}</T>
     <T size={13} color={c.muted}>{note}</T>
   </Card>
 );
@@ -30,7 +30,7 @@ function Results({ sessions, name, range }) {
   return (
     <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: wide ? 16 : 10 }}>
-        <Stat label="Best set" value={`${best.weight_kg} kg × ${best.reps}`} note={dayDate(best.date)} />
+        <Stat hero={!wide} color={wide ? undefined : c.lime} label="Best set" value={`${best.weight_kg} kg × ${best.reps}`} note={dayDate(best.date)} />
         <Stat label={`Since ${shortDate(first.workout_date)}`} value={`${change > 0 ? '+' : ''}${change} kg`}
           note={`from ${first.top_weight_kg} kg`} color={change > 0 ? c.lime : c.text} />
         <Stat label="Sessions" value={sessions.length} note={RANGES[range]} />
@@ -54,6 +54,7 @@ function Results({ sessions, name, range }) {
 }
 
 export default function Progress() {
+  const wide = useWide();
   const router = useRouter();
   const params = useLocalSearchParams();
   const [range, setRange] = useState('3M');
@@ -70,15 +71,15 @@ export default function Progress() {
       <View style={[s.between, { flexWrap: 'wrap' }]}>
         <H1>Progress</H1>
         {exercise && (
-          <View style={[s.row, { flexWrap: 'wrap', gap: 12 }]}>
+          <View style={wide ? [s.row, { gap: 12 }] : { width: '100%', gap: 10 }}>
             <Pressable role="button" aria-label={`Choose exercise, showing ${exercise.name}`} onPress={() => setChoosing(true)}
-              style={[s.row, { gap: 10, height: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.card }]}>
+              style={[s.between, { gap: 10, height: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.card }]}>
               <T w={600}>{exercise.name}</T><Icon name="down" size={18} color={c.muted} />
             </Pressable>
             <View style={[s.row, { gap: 4, padding: 4, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.card }]}>
               {Object.keys(RANGES).map((r) => (
                 <Pressable key={r} role="button" aria-pressed={r === range} onPress={() => setRange(r)}
-                  style={{ height: 34, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 8, backgroundColor: r === range ? c.strong : 'transparent' }}>
+                  style={{ flexGrow: 1, alignItems: 'center', height: 38, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 8, backgroundColor: r === range ? c.strong : 'transparent' }}>
                   <T size={14} w={r === range ? 600 : 500} color={r === range ? c.text : c.muted}>{r}</T>
                 </Pressable>
               ))}
@@ -94,6 +95,7 @@ export default function Progress() {
 
       {choosing && (
         <ExercisePicker title="Choose exercise" exercises={exercises.data} onClose={() => setChoosing(false)}
+          onChanged={exercises.reload} onDeleted={exercises.reload}
           onPick={(e) => { setChoosing(false); router.setParams({ exercise: String(e.id) }); }} />
       )}
     </Page>

@@ -1,4 +1,4 @@
-import { getAllExercises, getExerciseById, findExerciseByName, createExercise, getPersonalBests, getExerciseSessions } from "../models/exerciseModels.js";
+import { getAllExercises, getExerciseById, findExerciseByName, createExercise, updateExercise, deleteExercise, getPersonalBests, getExerciseSessions } from "../models/exerciseModels.js";
 
 const CATEGORIES = ['Push', 'Pull', 'Legs', 'Core'];
 
@@ -48,9 +48,9 @@ export const getExercise = async (req,res) => {
     });
 }
 
-export const addExercise = async (req, res) => {
-    const { name, category } = req.body ?? {};
-
+// Shared checks for adding OR editing an exercise.
+// Throws a 400 if anything is wrong, otherwise returns the cleaned values.
+const validateExercise = ({ name, category }) => {
     const regex = /^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/;
 
     // Name: required, text, not blank, 50 characters max
@@ -86,6 +86,12 @@ export const addExercise = async (req, res) => {
         validCategory = category;
     }
 
+    return { name: trimmedName, category: validCategory };
+};
+
+export const addExercise = async (req, res) => {
+    const { name: trimmedName, category: validCategory } = validateExercise(req.body ?? {});
+
     // Duplicate check, ignoring capital letters
     const existing = await findExerciseByName(trimmedName, req.userId);
 
@@ -101,6 +107,64 @@ export const addExercise = async (req, res) => {
         success: true,
         data: newExercise
     });
+};
+
+// Built-in exercises are shared by everyone, so nobody can change them
+const notYours = () => {
+    const err = new Error('You can only change exercises you created');
+    err.status = 404;
+    return err;
+};
+
+const readId = (req) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        const err = new Error('Exercise id must be a positive whole number');
+        err.status = 400;
+        throw err;
+    }
+    return id;
+};
+
+export const editExercise = async (req, res) => {
+    const id = readId(req);
+    const { name, category } = validateExercise(req.body ?? {});
+
+    const existing = await findExerciseByName(name, req.userId);
+
+    if (existing && existing.id !== id) {
+        const err = new Error(`${existing.name} already exists`);
+        err.status = 409;
+        throw err;
+    }
+
+    const updated = await updateExercise(id, req.userId, name, category);
+    if (!updated) throw notYours();
+
+    res.status(200).json({
+        success: true,
+        data: updated
+    });
+};
+
+export const removeExercise = async (req, res) => {
+    const id = readId(req);
+
+    let deleted;
+    try {
+        deleted = await deleteExercise(id, req.userId);
+    } catch (err) {
+        // The database refuses to delete an exercise that has sets
+        if (err.code === '23503') {
+            const inUse = new Error("You've logged sets with this exercise, so it can't be deleted. You can still change its name or category.");
+            inUse.status = 409;
+            throw inUse;
+        }
+        throw err;
+    }
+    if (!deleted) throw notYours();
+
+    res.status(204).send();
 };
 
 export const getBests = async (req, res) => {

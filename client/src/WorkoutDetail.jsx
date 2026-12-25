@@ -22,7 +22,7 @@ export default function WorkoutDetail({ id }) {
           {join(dayDate(workout.workout_date), clock(workout.started_at), duration(workout) ?? 'not finished', plural(workout.sets.length, 'set'))}
         </T>
       </View>
-      {!workout.finished_at && <Button title="Continue workout" style={{ alignSelf: 'flex-start' }} onPress={() => router.push(`/log/${id}`)} />}
+      <Button kind={workout.finished_at ? 'soft' : 'primary'} title={workout.finished_at ? 'Edit workout' : 'Continue workout'} style={{ alignSelf: 'flex-start' }} onPress={() => router.push(`/log/${id}`)} />
       {workout.note && (
         <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, backgroundColor: c.raised }}>
           <Icon name="note" size={18} color={c.lime} /><T size={14} style={{ flex: 1 }}>{workout.note}</T>
@@ -42,10 +42,10 @@ export default function WorkoutDetail({ id }) {
                 <Cell w={80} size={12} color={c.muted}>REST</Cell><Cell flex size={12} color={c.muted}>COMMENT</Cell>
               </View>
             )}
-            {g.sets.map((set) => (
+            {g.sets.map((set, n) => (
               <View key={set.id} style={{ gap: 4 }}>
                 <View style={{ flexDirection: 'row', gap: 12 }}>
-                  <Cell w={wide ? 40 : 20} color={c.muted}>{set.set_number}</Cell>
+                  <Cell w={wide ? 40 : 20} color={c.muted}>{n + 1}</Cell>
                   {wide ? (
                     <>
                       <Cell w={110}>{Number(set.weight_kg)} × {set.reps}</Cell>

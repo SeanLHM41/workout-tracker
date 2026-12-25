@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { useApi } from './api';
 import { dayDate, dayName, duration, join, monthYear, plural, toDate } from './format';
-import { c } from './theme';
+import { accentFor, c } from './theme';
 import { Card, H1, H2, LinkBox, Page, s, Status, T, useWide } from './ui';
 import WorkoutDetail from './WorkoutDetail';
 
@@ -18,13 +18,13 @@ const WideItem = ({ w, selected }) => (
 const PhoneItem = ({ w }) => (
   <LinkBox href={`/history/${w.id}`}
     style={{ flexDirection: 'row', gap: 14, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.card }}>
-    <View style={{ width: 52, height: 56, borderRadius: 12, backgroundColor: c.raised, alignItems: 'center', justifyContent: 'center' }}>
-      <T size={12} color={c.muted}>{dayName(w.workout_date)}</T><T w="d700" size={20}>{toDate(w.workout_date).getDate()}</T>
+    <View style={{ width: 52, height: 56, borderRadius: 12, backgroundColor: accentFor(w.name), alignItems: 'center', justifyContent: 'center' }}>
+      <T size={12} w={600} color={c.onLime}>{dayName(w.workout_date)}</T><T w="d700" size={22} color={c.onLime}>{toDate(w.workout_date).getDate()}</T>
     </View>
-    <View style={{ flex: 1, gap: 3 }}>
+    <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
       <T w="d600" size={17}>{w.name ?? 'Workout'}</T>
-      {w.exercise_names.length > 0 && <T size={13} color={c.muted}>{w.exercise_names.join(', ')}</T>}
-      <T size={13} color={c.lime}>{summary(w)}</T>
+      {w.exercise_names.length > 0 && <T size={13} color={c.muted} numberOfLines={1}>{w.exercise_names.join(', ')}</T>}
+      <T size={13} w={500} color={accentFor(w.name)}>{summary(w)}</T>
     </View>
   </LinkBox>
 );

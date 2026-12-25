@@ -37,6 +37,8 @@ const PATHS = {
   right: 'M9 6l6 6-6 6',
   note: 'M5 4h14v11l-5 5H5zM14 20v-5h5',
   search: 'M20 20l-4-4',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  trash: 'M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5',
 };
 
 export function Icon({ name, size = 20, color = c.text, stroke = 2 }) {
@@ -87,6 +89,13 @@ export function Input({ style, onFocus, onBlur, ...props }) {
   );
 }
 
+export const IconButton = ({ icon, label, color = c.muted, style, ...props }) => (
+  <Pressable role="button" aria-label={label} {...props}
+    style={({ pressed }) => [s.iconButton, { opacity: props.disabled ? 0.4 : pressed ? 0.6 : 1 }, style]}>
+    <Icon name={icon} size={19} color={color} />
+  </Pressable>
+);
+
 export const ErrorText = ({ children }) =>
   children ? <T role="alert" size={14} color={c.error}>{children}</T> : null;
 
@@ -101,14 +110,16 @@ export function Status({ error, onRetry }) {
   );
 }
 
-export function Page({ children, gap = 24 }) {
+// footer stays at the bottom of the screen while the page scrolls
+export function Page({ children, footer, gap = 24 }) {
   const wide = useWide();
-  return (
+  const page = (
     <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
       contentContainerStyle={wide ? { paddingVertical: 40, paddingHorizontal: 32 } : { paddingTop: 28, paddingHorizontal: 20, paddingBottom: 24 }}>
       <View style={{ width: '100%', maxWidth: 1040, alignSelf: 'center', gap }}>{children}</View>
     </ScrollView>
   );
+  return <View style={{ flex: 1 }}>{page}{footer}</View>;
 }
 
 // Full screen on phones, a centred card on wider screens
@@ -157,5 +168,6 @@ export const s = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
   dialog: { width: '100%', padding: 20, gap: 16, backgroundColor: c.bg },
   dialogWide: { maxWidth: 480, maxHeight: '100%', padding: 24, borderRadius: 20, borderWidth: 1, borderColor: c.border },
+  iconButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   close: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
 });

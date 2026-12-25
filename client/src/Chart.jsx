@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Line, Polygon, Polyline, Text as SvgText } from 'react-native-svg';
 import { shortDate, toDate } from './format';
 import { c, font } from './theme';
 
@@ -36,6 +36,10 @@ export default function Chart({ name, sessions }) {
         <Svg width={width} height={height}>
           {ticks.map((t) => <Line key={t} x1={left} x2={width} y1={y(t)} y2={y(t)} stroke={c.border} />)}
           {ticks.map((t) => <SvgText key={t} x={0} y={y(t) + 4} {...label}>{t}</SvgText>)}
+          {span > 0 && (
+            <Polygon fill={c.lime} fillOpacity={0.1}
+              points={[...points, [points.at(-1)[0], y(ticks[0])], [points[0][0], y(ticks[0])]].map((p) => p.join(',')).join(' ')} />
+          )}
           <Polyline points={points.map((p) => p.join(',')).join(' ')} fill="none" stroke={c.lime} strokeWidth={3}
             strokeLinejoin="round" strokeLinecap="round" />
           {points.map(([px, py], i) => {

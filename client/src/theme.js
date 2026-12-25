@@ -11,6 +11,16 @@ export const c = {
   lime: '#D4F25A',
   onLime: '#15170F',
   error: '#FF9B8A',
+  limeSoft: '#23281A', // a done set, or anything highlighted
+  limeLine: '#4A5628',
+};
+
+// Each kind of workout gets its own colour
+export const accentFor = (name = '') => {
+  if (/push|chest|upper/i.test(name)) return '#D4F25A';
+  if (/pull|back/i.test(name)) return '#7CC7FF';
+  if (/leg|lower|squat/i.test(name)) return '#FFB05C';
+  return '#C4A5FF';
 };
 
 export const font = {
