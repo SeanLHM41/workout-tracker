@@ -9,12 +9,22 @@ const BASE =
     ? `http://${window.location.hostname}:3000`
     : 'http://localhost:3000');
 
+let token = null;
+let onLoggedOut = () => {};
+export const setToken = (value) => { token = value; };
+export const setOnLoggedOut = (callback) => { onLoggedOut = callback; };
+
 export async function api(path, { method = 'GET', body } = {}) {
+  const sentToken = token;
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
+
   let res;
   try {
     res = await fetch(BASE + path, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      headers,
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -22,7 +32,13 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   if (res.status === 204) return null;
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error ?? `Request failed (${res.status})`);
+  if (!res.ok) {
+    // Our login ran out or was ended somewhere else, so go back to the login screen
+    if (res.status === 401 && sentToken && sentToken === token) onLoggedOut();
+    const err = new Error(json.error ?? `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
   return json.data;
 }
 

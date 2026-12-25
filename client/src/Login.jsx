@@ -1,0 +1,92 @@
+import { useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { useAuth } from './auth';
+import { Logo } from './Shell';
+import { c } from './theme';
+import { Button, Card, ErrorText, Input, s, T } from './ui';
+
+const Field = ({ label, hint, children }) => (
+  <View style={{ gap: 8 }}>
+    <T size={14} w={500}>{label}</T>
+    {children}
+    {hint && <T size={13} color={c.muted}>{hint}</T>}
+  </View>
+);
+
+// The login and register pages share one form
+export default function Login() {
+  const { login, register } = useAuth();
+  const [joining, setJoining] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const switchPage = () => {
+    setJoining(!joining);
+    setPassword('');
+    setAgain('');
+    setError(null);
+  };
+
+  const submit = async () => {
+    if (busy) return;
+    if (!username.trim() || !password) return setError(joining ? 'Choose a username and password' : 'Enter your username and password');
+    if (joining && password !== again) return setError("The passwords don't match");
+    setBusy(true);
+    setError(null);
+    try {
+      await (joining ? register : login)(username, password);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  const title = joining ? 'Create account' : 'Log in';
+  const autoComplete = joining ? 'new-password' : 'current-password';
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      <Card style={{ width: '100%', maxWidth: 420, gap: 24, paddingVertical: 36, paddingHorizontal: 28, borderRadius: 20 }}>
+        <View style={{ alignItems: 'center', gap: 14 }}>
+          <Logo size={56} />
+          <View style={{ alignItems: 'center', gap: 6 }}>
+            <T role="heading" aria-level={1} w="d700" size={28}>{joining ? 'Create account' : 'Welcome back'}</T>
+            <T color={c.muted}>{joining ? 'Start tracking your sets.' : 'Log in to track your sets.'}</T>
+          </View>
+        </View>
+        <Field label="Username" hint={joining && '3 to 30 letters, numbers, dots, dashes or underscores'}>
+          <Input aria-label="Username" autoCapitalize="none" autoCorrect={false} autoComplete="username" maxLength={joining ? 30 : undefined}
+            placeholder={joining ? 'Choose a username' : 'Enter your username'} value={username} onChangeText={setUsername} onSubmitEditing={submit} />
+        </Field>
+        <Field label="Password" hint={joining && 'At least 8 characters'}>
+          <View style={{ justifyContent: 'center' }}>
+            <Input aria-label="Password" secureTextEntry={!show} autoCapitalize="none" autoComplete={autoComplete} style={{ paddingRight: 64 }}
+              placeholder={joining ? 'Choose a password' : 'Enter your password'} value={password} onChangeText={setPassword} onSubmitEditing={submit} />
+            <Pressable role="button" aria-label={show ? 'Hide password' : 'Show password'} onPress={() => setShow(!show)}
+              style={{ position: 'absolute', right: 4, height: 44, paddingHorizontal: 10, justifyContent: 'center' }}>
+              <T size={13} w={500} color={c.muted}>{show ? 'Hide' : 'Show'}</T>
+            </Pressable>
+          </View>
+        </Field>
+        {joining && (
+          <Field label="Confirm password">
+            <Input aria-label="Confirm password" secureTextEntry={!show} autoCapitalize="none" autoComplete={autoComplete}
+              placeholder="Type it again" value={again} onChangeText={setAgain} onSubmitEditing={submit} />
+          </Field>
+        )}
+        <ErrorText>{error}</ErrorText>
+        <Button height={52} title={busy ? 'One moment…' : title} disabled={busy} onPress={submit} />
+        <View style={[s.row, { justifyContent: 'center', gap: 6 }]}>
+          <T size={14} color={c.muted}>{joining ? 'Already have an account?' : 'New here?'}</T>
+          <Pressable role="button" disabled={busy} onPress={switchPage} hitSlop={12}>
+            <T size={14} w={600} color={c.lime}>{joining ? 'Log in' : 'Create an account'}</T>
+          </Pressable>
+        </View>
+      </Card>
+    </ScrollView>
+  );
+}

@@ -1,8 +1,9 @@
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from './auth';
 import { c } from './theme';
-import { Icon, LinkBox, s, T, TextLink, useWide } from './ui';
+import { Icon, LinkBox, s, T, useWide } from './ui';
 
 const TABS = [
   { href: '/', label: 'Today', icon: 'dumbbell', match: (p) => p === '/' || p.startsWith('/log/') },
@@ -16,21 +17,30 @@ export const Logo = ({ size = 36 }) => (
   </View>
 );
 
+export function Account({ style }) {
+  const { user, logout } = useAuth();
+  return (
+    <View style={[s.between, style]}>
+      <T size={14} color={c.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{user.username}</T>
+      <Pressable role="button" onPress={logout} hitSlop={12}><T size={14} color={c.lime}>Log out</T></Pressable>
+    </View>
+  );
+}
+
 // Sidebar on wide screens, bottom tabs on phones
 export default function Shell({ children }) {
   const path = usePathname();
   const wide = useWide();
   const insets = useSafeAreaInsets();
-  const bare = path === '/login';
   const frame = { flex: 1, backgroundColor: c.bg, paddingTop: insets.top };
 
   // The screen stays in the same spot in every layout, so resizing or rotating
   // doesn't rebuild it and lose what you've typed.
   return (
     <View style={[frame, wide && { flexDirection: 'row' }]}>
-      {wide && !bare && <Sidebar path={path} />}
+      {wide && <Sidebar path={path} />}
       <View key="screen" role="main" style={{ flex: 1, minWidth: 0 }}>{children}</View>
-      {!wide && !bare && !path.startsWith('/log/') && <Tabs path={path} bottom={insets.bottom} />}
+      {!wide && !path.startsWith('/log/') && <Tabs path={path} bottom={insets.bottom} />}
     </View>
   );
 }
@@ -52,9 +62,7 @@ const Sidebar = ({ path }) => (
         );
       })}
     </View>
-    <View style={[s.between, { marginTop: 'auto', paddingHorizontal: 8 }]}>
-      <T size={14} color={c.muted}>Signed in</T><TextLink href="/login">Log out</TextLink>
-    </View>
+    <Account style={{ marginTop: 'auto', paddingHorizontal: 8 }} />
   </View>
 );
 

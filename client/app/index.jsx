@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApi } from '../src/api';
 import { dayDate, duration, groupByExercise, join, longDate, plural, topSet } from '../src/format';
+import { Account } from '../src/Shell';
 import StartDialog from '../src/StartDialog';
 import { c } from '../src/theme';
 import { Button, Card, H1, H2, LinkBox, Page, s, Status, T, TextLink, useWide } from '../src/ui';
@@ -100,6 +101,7 @@ export default function Today() {
           </Card>
         </View>
       )}
+      {!wide && <Account />}
       {starting && <StartDialog onClose={() => setStarting(false)} />}
     </Page>
   );
