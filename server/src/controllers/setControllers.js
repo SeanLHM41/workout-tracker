@@ -1,5 +1,5 @@
 import { getExerciseById } from '../models/exerciseModels.js';
-import { createSet, deleteSet } from '../models/setModels.js';
+import { createSet, deleteSet, updateSet } from '../models/setModels.js';
 import { getWorkoutById } from '../models/workoutModel.js';
 
 // Creates an error with a status, for the error handler to send
@@ -111,4 +111,32 @@ export const removeSet = async (req, res) => {
     }
 
     res.status(204).send();
+};
+
+export const editSet = async (req, res) => {
+    const setId = Number(req.params.id); 
+    const userId = req.userId;
+
+    const body = req.body ?? {};
+
+    if (!isPositiveInt(setId)) {
+        throw httpError(400, 'Set id must be a positive whole number');
+    }
+
+    const values = validateSetValues(body);
+
+    // Only updates if the set belongs to one of your workouts
+    const updated = await updateSet(
+        setId, userId,
+        values.weightKg, values.reps, values.restSeconds, values.comment
+    );
+
+    if (!updated) {
+        throw httpError(404, 'Set not found');
+    }
+
+    res.status(200).json({
+        success: true,
+        data: updated
+    });
 };

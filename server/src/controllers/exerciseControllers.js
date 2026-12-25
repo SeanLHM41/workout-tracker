@@ -1,9 +1,24 @@
-import { getAllExercises, getExerciseById, findExerciseByName, createExercise} from "../models/exerciseModels.js";
+import { getAllExercises, getExerciseById, findExerciseByName, createExercise, getPersonalBests, getExerciseSessions } from "../models/exerciseModels.js";
 
-const CATEGORIES = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core'];
+const CATEGORIES = ['Push', 'Pull', 'Legs', 'Core'];
+
+// Progress screen ranges, in months. null = all time.
+const RANGES = { '1M': 1, '3M': 3, '1Y': 12, 'All': null };
 
 export const getExercises = async (req, res) => {
-    const exercises = await getAllExercises();
+    let excludeWorkoutId = null;
+
+    if (req.query.excludeWorkout !== undefined) {
+        excludeWorkoutId = Number(req.query.excludeWorkout);
+
+        if (!Number.isInteger(excludeWorkoutId) || excludeWorkoutId <= 0) {
+            const err = new Error('excludeWorkout must be a positive whole number');
+            err.status = 400;
+            throw err;
+        }
+    }
+
+    const exercises = await getAllExercises(req.userId, excludeWorkoutId);
     res.status(200).json({
         success: true,
         data: exercises
@@ -85,5 +100,45 @@ export const addExercise = async (req, res) => {
     res.status(201).json({
         success: true,
         data: newExercise
+    });
+};
+
+export const getBests = async (req, res) => {
+    const bests = await getPersonalBests(req.userId);
+    res.status(200).json({
+        success: true,
+        data: bests
+    });
+};
+
+export const getProgress = async (req, res) => {
+    const id = Number(req.params.id);
+    const range = req.query.range ?? '3M';
+
+    if (!Number.isInteger(id) || id <= 0) {
+        const err = new Error('Exercise id must be a positive whole number');
+        err.status = 400;
+        throw err;
+    }
+
+    if (!Object.hasOwn(RANGES, range)) {
+        const err = new Error(`range must be one of: ${Object.keys(RANGES).join(', ')}`);
+        err.status = 400;
+        throw err;
+    }
+
+    const exercise = await getExerciseById(id);
+
+    if (!exercise) {
+        const err = new Error('Exercise not found');
+        err.status = 404;
+        throw err;
+    }
+
+    const sessions = await getExerciseSessions(id, req.userId, RANGES[range]);
+
+    res.status(200).json({
+        success: true,
+        data: { exercise, range, sessions }
     });
 };

@@ -25,12 +25,14 @@ export const deleteSet = async (setId, userId) => {
 
 export const updateSet = async (setId, userId, weightKg, reps, restSeconds, comment) => {
     const result = await pool.query(
-        `UPDATE sets SET weight_kg = $3, reps = $4, rest_seconds = $5, comment = $6 WHERE WHERE sets.id = $1
+        `UPDATE sets
+         SET weight_kg = $3, reps = $4, rest_seconds = $5, comment = $6
+         FROM workouts
+         WHERE sets.id = $1
            AND sets.workout_id = workouts.id
            AND workouts.user_id = $2
-           FROM 
-           RETURNING setId, exercise_id, set_number, weight_kg, reps, rest_seconds, comment`,
-           [setId, userId, weightKg, reps, restSeconds, comment]
+         RETURNING sets.id, sets.exercise_id, sets.set_number, sets.weight_kg, sets.reps, sets.rest_seconds, sets.comment`,
+        [setId, userId, weightKg, reps, restSeconds, comment]
     );
     return result.rows[0];
 }

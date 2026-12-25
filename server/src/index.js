@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import cors from 'cors';
 import pool from './db/pool.js';
 import userRoutes from './route/userRoutes.js';
 import exerciseRoutes from './route/exerciseRoutes.js';
@@ -11,6 +12,8 @@ import requireAuth from './middleware/auth.js';
 const app = express();
 const port = process.env.PORT;
 
+// Only this address may call the API from a browser. Set CLIENT_ORIGIN when it goes live.
+app.use(cors({ origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:8081' }));
 app.use(express.json());
 
 app.use('/users', userRoutes);
