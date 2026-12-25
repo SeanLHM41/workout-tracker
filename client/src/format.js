@@ -1,0 +1,72 @@
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+  'August', 'September', 'October', 'November', 'December'];
+
+// 'YYYY-MM-DD' -> local Date (new Date(text) would read it as UTC)
+export const toDate = (text) => {
+  const [y, m, d] = text.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+export const longDate = (d) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+export const dayName = (text) => DAYS[toDate(text).getDay()].slice(0, 3);
+export const shortDate = (text) => {
+  const d = toDate(text);
+  return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
+};
+export const dayDate = (text) => `${dayName(text)} ${shortDate(text)}`; // Thu 26 Nov
+export const monthYear = (text) => {
+  const d = toDate(text);
+  return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`.toUpperCase();
+};
+
+export const clock = (iso) => {
+  const d = new Date(iso);
+  const h = d.getHours();
+  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+};
+
+export const duration = (w) =>
+  w.finished_at ? `${Math.max(1, Math.round((new Date(w.finished_at) - new Date(w.started_at)) / 60000))} min` : null;
+
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const join = (...parts) => parts.filter(Boolean).join(' · ');
+
+export const rest = (seconds) =>
+  seconds == null ? '—' : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+// '1:30' or '90' -> 90. Blank -> null. Anything else -> NaN.
+export const parseRest = (text) => {
+  const t = text.trim();
+  if (!t) return null;
+  const m = t.match(/^(?:(\d+):([0-5]\d)|(\d+))$/);
+  if (!m) return NaN;
+  return m[3] ? Number(m[3]) : Number(m[1]) * 60 + Number(m[2]);
+};
+
+// Groups neighbouring sets at the same weight: '60 kg × 8, 8, 7'
+export const setsText = (sets, unit = ' kg') => {
+  const groups = [];
+  for (const s of sets) {
+    const kg = Number(s.weight_kg);
+    const last = groups.at(-1);
+    if (last?.kg === kg) last.reps.push(s.reps);
+    else groups.push({ kg, reps: [s.reps] });
+  }
+  return groups.map((g) => `${g.kg}${unit} × ${g.reps.join(', ')}`).join(' · ');
+};
+
+export const topSet = (sets) =>
+  sets.reduce((best, s) => {
+    const diff = Number(s.weight_kg) - Number(best.weight_kg);
+    return diff > 0 || (diff === 0 && s.reps > best.reps) ? s : best;
+  });
+
+export const groupByExercise = (sets) => {
+  const groups = new Map();
+  for (const s of sets) {
+    if (!groups.has(s.exercise_id)) groups.set(s.exercise_id, { id: s.exercise_id, name: s.exercise_name, sets: [] });
+    groups.get(s.exercise_id).sets.push(s);
+  }
+  return [...groups.values()];
+};
