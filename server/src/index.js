@@ -10,10 +10,14 @@ import requireAuth from './middleware/auth.js';
 
 
 const app = express();
-const port = process.env.PORT;
+const port = process.env.PORT ?? 3000;
+
+// On Vercel, the visitor's real address is in a header set by Vercel's proxy
+if (process.env.VERCEL) app.set('trust proxy', 1);
 
 // Only this address may call the API from a browser. Set CLIENT_ORIGIN when it goes live.
-app.use(cors({ origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:8081' }));
+const clientOrigin = (process.env.CLIENT_ORIGIN ?? 'http://localhost:8081').replace(/\/+$/, '');
+app.use(cors({ origin: clientOrigin }));
 app.use(express.json());
 
 app.use('/auth', authRoutes);

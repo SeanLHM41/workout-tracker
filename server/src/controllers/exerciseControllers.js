@@ -34,7 +34,7 @@ export const getExercise = async (req,res) => {
         throw err;
     }
 
-    const exercise = await getExerciseById(id);
+    const exercise = await getExerciseById(id, req.userId);
 
      if (!exercise) {
         const err = new Error('Exercise not found');
@@ -87,7 +87,7 @@ export const addExercise = async (req, res) => {
     }
 
     // Duplicate check, ignoring capital letters
-    const existing = await findExerciseByName(trimmedName);
+    const existing = await findExerciseByName(trimmedName, req.userId);
 
     if (existing) {
         const err = new Error(`${existing.name} already exists`);
@@ -95,7 +95,7 @@ export const addExercise = async (req, res) => {
         throw err;
     }
 
-    const newExercise = await createExercise(trimmedName, validCategory);
+    const newExercise = await createExercise(trimmedName, validCategory, req.userId);
 
     res.status(201).json({
         success: true,
@@ -127,7 +127,7 @@ export const getProgress = async (req, res) => {
         throw err;
     }
 
-    const exercise = await getExerciseById(id);
+    const exercise = await getExerciseById(id, req.userId);
 
     if (!exercise) {
         const err = new Error('Exercise not found');

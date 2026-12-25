@@ -71,7 +71,7 @@ export const addSet = async (req, res) => {
         throw httpError(404, 'Workout not found');
     }
 
-    const exercise = await getExerciseById(exerciseId);
+    const exercise = await getExerciseById(exerciseId, userId);
     if (!exercise) {
         throw httpError(404, 'Exercise not found');
     }

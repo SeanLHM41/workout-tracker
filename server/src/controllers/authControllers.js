@@ -1,10 +1,16 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { hashToken } from '../middleware/auth.js';
 import { createSession, createUser, deleteSession, getLoginByUsername } from '../models/authModels.js';
 import { hashPassword, MAX_PASSWORD, MIN_PASSWORD, verifyPassword } from '../utils/password.js';
 import { isValidUsername, USERNAME_RULE } from '../utils/username.js';
 
 const SESSION_DAYS = 30;
+
+// Set INVITE_CODE to only let people with the code register. Leave it out for open sign-up.
+const inviteCode = process.env.INVITE_CODE?.trim();
+
+const inviteMatches = (given) =>
+    typeof given === 'string' && timingSafeEqual(Buffer.from(hashToken(given.trim())), Buffer.from(hashToken(inviteCode)));
 
 // Checked when the username doesn't exist, so both cases take the same time
 const dummyHash = await hashPassword(randomBytes(16).toString('hex'));
@@ -22,8 +28,20 @@ const startSession = async (user) => {
     return { token, user: { id: user.id, username: user.username } };
 };
 
+// Tells the register page whether to ask for an invite code
+export const getOptions = async (req, res) => {
+    res.status(200).json({
+        success: true,
+        data: { inviteRequired: Boolean(inviteCode) }
+    });
+};
+
 export const register = async (req, res) => {
-    const { username, password } = req.body ?? {};
+    const { username, password, invite } = req.body ?? {};
+
+    if (inviteCode && !inviteMatches(invite)) {
+        throw httpError(403, "That invite code isn't right");
+    }
 
     if (typeof username !== 'string' || !isValidUsername(username.trim())) {
         throw httpError(400, USERNAME_RULE);

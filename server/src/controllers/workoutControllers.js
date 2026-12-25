@@ -33,6 +33,19 @@
         return trimmed === '' ? null : trimmed;
     };
 
+    // Date: optional 'YYYY-MM-DD'. The app sends the user's own date, because
+    // the server's clock can be in another timezone.
+    const validateDate = (date) => {
+        if (date === undefined || date === null) {
+            return null;
+        }
+        const parsed = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
+        if (!parsed || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+            throw badRequest('workout_date must be a real date like 2026-12-25');
+        }
+        return date;
+    };
+
     export const addWorkout = async (req, res) => {
         const {name, workout_date, note} = req.body ?? {};
 
@@ -41,7 +54,7 @@
         const validName = validateName(name);
         const validNote = validateNote(note);
 
-        const newWorkout = await createWorkout(userId, validName, workout_date, validNote);
+        const newWorkout = await createWorkout(userId, validName, validateDate(workout_date), validNote);
 
         res.status(201).json({
             success: true,

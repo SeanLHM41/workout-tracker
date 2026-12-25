@@ -10,5 +10,9 @@ const pool = new Pool({
     connectionString: process.env.DATABASE_URL
 })
 
+// Hosted databases close idle connections. Without this, that would crash the server.
+pool.on('error', (err) => {
+    console.error('Idle database connection closed:', err.message);
+});
 
 export default pool;

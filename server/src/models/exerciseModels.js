@@ -22,6 +22,7 @@ export const getAllExercises = async (userId, excludeWorkoutId = null) => {
             ORDER BY w.workout_date DESC, w.started_at DESC
             LIMIT 1
          ) last ON true
+         WHERE e.user_id IS NULL OR e.user_id = $1
          ORDER BY e.name ASC`,
         [userId, excludeWorkoutId]
     );
@@ -69,17 +70,18 @@ export const getExerciseSessions = async (exerciseId, userId, months) => {
     return results.rows;
 }
 
-export const getExerciseById = async (id) => {
-    const result = await pool.query('SELECT id, name, category FROM exercises WHERE id = $1', [id]);
+// Built-in exercises, plus the user's own
+export const getExerciseById = async (id, userId) => {
+    const result = await pool.query('SELECT id, name, category FROM exercises WHERE id = $1 AND (user_id IS NULL OR user_id = $2)', [id, userId]);
     return result.rows[0];
 }
 
-export const findExerciseByName = async (name) => {
-    const result = await pool.query('SELECT id, name, category FROM exercises WHERE LOWER(name) = LOWER($1)', [name]);
+export const findExerciseByName = async (name, userId) => {
+    const result = await pool.query('SELECT id, name, category FROM exercises WHERE LOWER(name) = LOWER($1) AND (user_id IS NULL OR user_id = $2)', [name, userId]);
     return result.rows[0];
 }
 
-export const createExercise = async (name, category) => {
-    const result = await pool.query('INSERT INTO exercises (name, category) VALUES ($1, $2) RETURNING id, name, category', [name, category]);
+export const createExercise = async (name, category, userId) => {
+    const result = await pool.query('INSERT INTO exercises (name, category, user_id) VALUES ($1, $2, $3) RETURNING id, name, category', [name, category, userId]);
     return result.rows[0];
 }
