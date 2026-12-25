@@ -40,7 +40,7 @@ export default function Shell({ children }) {
     <View style={[frame, wide && { flexDirection: 'row' }]}>
       {wide && <Sidebar path={path} />}
       <View key="screen" role="main" style={{ flex: 1, minWidth: 0 }}>{children}</View>
-      {!wide && !path.startsWith('/log/') && <Tabs path={path} bottom={insets.bottom} />}
+      {!wide && <Tabs path={path} bottom={insets.bottom} />}
     </View>
   );
 }

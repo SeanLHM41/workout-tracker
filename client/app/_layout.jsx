@@ -8,7 +8,7 @@ import { fonts, waitForFonts } from '../src/fonts';
 import Login from '../src/Login';
 import Shell from '../src/Shell';
 import { c } from '../src/theme';
-import { Status } from '../src/ui';
+import { ConfirmHost, Status } from '../src/ui';
 
 // Shows the app only when logged in. The address stays the same,
 // so you land on the page you asked for after logging in.
@@ -30,6 +30,7 @@ export default function Layout() {
     <SafeAreaProvider>
       <StatusBar style="light" />
       <AuthProvider><Gate /></AuthProvider>
+      <ConfirmHost />
     </SafeAreaProvider>
   );
 }

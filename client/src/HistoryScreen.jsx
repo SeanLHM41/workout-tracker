@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useApi } from './api';
 import { dayDate, dayName, duration, join, monthYear, plural, toDate } from './format';
 import { accentFor, c } from './theme';
@@ -32,7 +33,13 @@ const PhoneItem = ({ w }) => (
 // Wide: list and details side by side. Phone: the list, or one workout.
 export default function HistoryScreen({ id }) {
   const wide = useWide();
+  const router = useRouter();
   const { data: workouts, error, reload } = useApi(wide || !id ? '/workouts' : null);
+
+  const deleted = () => {
+    reload();
+    router.replace('/history');
+  };
 
   if (!wide && id) {
     return (
@@ -40,7 +47,7 @@ export default function HistoryScreen({ id }) {
         <LinkBox href="/history" style={[s.row, { gap: 4, height: 44, alignSelf: 'flex-start' }]}>
           <T w={500} color={c.lime}>‹ History</T>
         </LinkBox>
-        <WorkoutDetail id={id} />
+        <WorkoutDetail id={id} onDeleted={deleted} />
       </Page>
     );
   }
@@ -70,7 +77,7 @@ export default function HistoryScreen({ id }) {
               </View>
             ))}
           </View>
-          {wide && <Card style={{ flex: 1, padding: 24 }}><WorkoutDetail key={selected} id={selected} /></Card>}
+          {wide && <Card style={{ flex: 1, padding: 24 }}><WorkoutDetail key={selected} id={selected} onDeleted={deleted} /></Card>}
         </View>
       )}
     </Page>

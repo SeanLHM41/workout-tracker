@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { api } from './api';
 import { today } from './format';
+import { handOff } from './handoff';
 import { Button, Dialog, ErrorText, Input, T } from './ui';
 
 export default function StartDialog({ onClose }) {
@@ -11,10 +12,18 @@ export default function StartDialog({ onClose }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // Get the exercises while you're choosing a name, so the next screen opens straight away
+  const exercises = useRef(null);
+  useEffect(() => { exercises.current = api('/exercises').catch(() => null); }, []);
+
   const start = async (chosen) => {
     setBusy(true);
     try {
-      const workout = await api('/workouts', { method: 'POST', body: { name: chosen, workout_date: today() } });
+      const [workout, list] = await Promise.all([
+        api('/workouts', { method: 'POST', body: { name: chosen, workout_date: today() } }),
+        exercises.current,
+      ]);
+      if (list) handOff(workout, list); // if that failed, the log screen loads them itself
       onClose();
       router.push(`/log/${workout.id}`);
     } catch (err) {

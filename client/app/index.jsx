@@ -6,7 +6,7 @@ import { dayDate, duration, groupByExercise, join, longDate, plural, thisWeek, t
 import { Account } from '../src/Shell';
 import StartDialog from '../src/StartDialog';
 import { accentFor, c } from '../src/theme';
-import { Button, Card, H1, H2, Icon, LinkBox, Page, s, Status, T, TextLink, useWide } from '../src/ui';
+import { Button, Card, H1, H2, Icon, LinkBox, Page, s, Status, T, TextLink, useWide, Watermark } from '../src/ui';
 
 // An unfinished workout counts as "in progress" for this long
 const RESUME_MS = 12 * 60 * 60 * 1000;
@@ -41,9 +41,7 @@ const Hero = ({ title, note, icon, ...props }) => (
   <Pressable role="button" aria-label={title} {...props}
     style={({ pressed }) => ({ minHeight: 132, padding: 20, borderRadius: 24, overflow: 'hidden', justifyContent: 'flex-end', gap: 4,
       backgroundColor: c.lime, opacity: props.disabled ? 0.6 : pressed ? 0.85 : 1 })}>
-    <View style={{ position: 'absolute', right: -18, top: -22, opacity: 0.13, transform: [{ rotate: '-20deg' }] }}>
-      <Icon name="dumbbell" size={170} color={c.onLime} />
-    </View>
+    <Watermark />
     <View style={s.between}>
       <View style={{ flex: 1, gap: 2 }}>
         <T w="d700" size={26} color={c.onLime}>{title}</T>

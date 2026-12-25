@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../../src/api';
 import ExerciseForm from '../../src/ExerciseForm';
 import ExercisePicker from '../../src/ExercisePicker';
 import { dayDate, groupByExercise, parseRest, plural, rest, setsText, topSet, typeRest } from '../../src/format';
+import { drafts, takeHandOff } from '../../src/handoff';
 import { c } from '../../src/theme';
 import { Button, Card, confirm, ErrorText, Icon, IconButton, Input, Page, s, Status, T, useWide } from '../../src/ui';
 
@@ -33,6 +33,28 @@ const makeBlock = (exercise, sets = [], finished = false) => {
   const target = finished ? 0 : exercise.last_sets.length || 3;
   while (rows.length < target) rows.push(blankRow(nextNumber(rows)));
   return { id: exercise.id, name: exercise.name, last: exercise.last_sets, rows };
+};
+
+// Puts sets you hadn't ticked yet back in, after visiting another tab.
+// Ticked sets always come from the server.
+const withDraft = (loaded, draft, exercises) => {
+  if (!draft) return loaded;
+  const kept = draft.map((d) => {
+    const exercise = exercises.find((e) => e.id === d.id);
+    if (!exercise) return null; // deleted since
+    const saved = loaded.find((b) => b.id === d.id)?.rows.filter((r) => r.id != null) ?? [];
+    const unsaved = d.rows.filter((r) => r.id == null && !saved.some((x) => x.n === r.n)).map((r) => ({ ...r, busy: false }));
+    return { ...d, name: exercise.name, last: exercise.last_sets, rows: [...saved, ...unsaved].sort((a, b) => a.n - b.n) };
+  });
+  return [...kept.filter((b) => b?.rows.length), ...loaded.filter((b) => !draft.some((d) => d.id === b.id))];
+};
+
+// Saves run one at a time, in order. Shared, so coming back to this screen waits for any still running.
+let queue = Promise.resolve();
+const enqueue = (job) => {
+  const run = queue.then(job);
+  queue = run.catch(() => {});
+  return run;
 };
 
 // The grey suggestion in an empty box: your previous set's weight, and last time's reps
@@ -124,9 +146,9 @@ export default function Log() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const wide = useWide();
-  const insets = useSafeAreaInsets();
-  const [workout, setWorkout] = useState(null);
-  const [exercises, setExercises] = useState([]);
+  const [started] = useState(() => takeHandOff(id)); // set only when you've just started this workout
+  const [workout, setWorkout] = useState(started?.workout ?? null);
+  const [exercises, setExercises] = useState(started?.exercises ?? []);
   const [blocks, setBlocks] = useState([]);
   const [open, setOpen] = useState(null);
   const [note, setNote] = useState('');
@@ -135,35 +157,34 @@ export default function Log() {
   const [editing, setEditing] = useState(null);
   const [leaving, setLeaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const queue = useRef(Promise.resolve());
 
   useEffect(() => {
+    if (String(started?.workout.id) === String(id)) return;
     let current = true;
-    Promise.all([api(`/workouts/${id}`), api(`/exercises?excludeWorkout=${id}`)]).then(([w, all]) => {
+    queue.then(() => Promise.all([api(`/workouts/${id}`), api(`/exercises?excludeWorkout=${id}`)])).then(([w, all]) => {
       if (!current) return;
-      const loaded = groupByExercise(w.sets).map((g) => makeBlock(all.find((e) => e.id === g.id), g.sets, Boolean(w.finished_at)));
+      const draft = drafts.get(id);
+      const saved = groupByExercise(w.sets).map((g) => makeBlock(all.find((e) => e.id === g.id), g.sets, Boolean(w.finished_at)));
+      const loaded = withDraft(saved, draft?.blocks, all);
       setWorkout(w);
       setExercises(all);
       setBlocks(loaded);
-      setOpen(loaded.at(-1)?.id ?? null);
+      setOpen(draft ? draft.open : loaded.at(-1)?.id ?? null);
       setNote(w.note ?? '');
       setError(null);
     }).catch((err) => current && setError(err.message));
     return () => { current = false; };
-  }, [id, attempt]);
+  }, [id, attempt, started]);
+
+  useEffect(() => {
+    if (workout) drafts.set(id, { blocks, open });
+  }, [id, workout, blocks, open]);
 
   if (!workout) return <Page><Status error={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></Page>;
 
   const patchRow = (blockId, n, changes) =>
     setBlocks((all) => all.map((b) => b.id !== blockId ? b
       : { ...b, rows: b.rows.map((r) => (r.n === n ? { ...r, ...changes } : r)) }));
-
-  // Saves run one at a time, in order
-  const enqueue = (job) => {
-    const run = queue.current.then(job);
-    queue.current = run.catch(() => {});
-    return run;
-  };
 
   const saveEdit = async (block, row) => {
     const body = payload(row, undefined, block.rows.findIndex((r) => r.n === row.n) + 1);
@@ -265,15 +286,17 @@ export default function Log() {
       await saveNote();
       await enqueue(() => api(`/workouts/${id}`, { method: 'PATCH', body: { finished: true } }));
     });
-    if (ok) router.replace(`/history/${id}`);
-    else setLeaving(false);
+    if (!ok) return setLeaving(false);
+    drafts.delete(id);
+    router.replace(`/history/${id}`);
   };
 
   const discard = async () => {
     if (!(await confirm('Delete this workout and all its sets?', 'Delete'))) return;
     setLeaving(true);
-    if (await attemptTo(() => enqueue(() => api(`/workouts/${id}`, { method: 'DELETE' })))) router.replace('/');
-    else setLeaving(false);
+    if (!(await attemptTo(() => enqueue(() => api(`/workouts/${id}`, { method: 'DELETE' }))))) return setLeaving(false);
+    drafts.delete(id);
+    router.replace('/');
   };
 
   const allRows = blocks.flatMap((b) => b.rows);
@@ -298,12 +321,12 @@ export default function Log() {
       <View style={{ height: 3, backgroundColor: c.raised }}>
         <View style={{ height: 3, width: `${allRows.length ? (doneCount / allRows.length) * 100 : 0}%`, backgroundColor: c.lime }} />
       </View>
-      <View style={[s.between, { paddingTop: 12, paddingHorizontal: 20, paddingBottom: 12 + insets.bottom }]}>
+      <View style={[s.between, { paddingVertical: 8, paddingHorizontal: 20 }]}>
         <View style={{ gap: 2 }}>
           <T w="d600" size={17}>{doneCount} of {plural(allRows.length, 'set')}</T>
           {!workout.finished_at && <Elapsed since={workout.started_at} />}
         </View>
-        <Button height={48} title={finishTitle} disabled={leaving} onPress={finish} style={{ minWidth: 140 }} />
+        <Button title={finishTitle} disabled={leaving} onPress={finish} style={{ minWidth: 140 }} />
       </View>
     </View>
   );

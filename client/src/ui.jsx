@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
@@ -52,6 +52,13 @@ export function Icon({ name, size = 20, color = c.text, stroke = 2 }) {
   );
 }
 
+// The faint dumbbell behind the coloured cards
+export const Watermark = () => (
+  <View style={{ position: 'absolute', right: -18, top: -22, opacity: 0.13, pointerEvents: 'none', transform: [{ rotate: '-20deg' }] }}>
+    <Icon name="dumbbell" size={170} color={c.onLime} />
+  </View>
+);
+
 export const Card = ({ style, ...props }) => <View {...props} style={[s.card, style]} />;
 
 // A pressable area that is a real link on the web
@@ -67,14 +74,14 @@ export const TextLink = ({ href, children, size = 14 }) => (
   <Link href={href} style={{ fontFamily: font[400], fontSize: size, color: c.lime }}>{children}</Link>
 );
 
-// kind: primary (lime), outline, soft, dashed
+// kind: primary (lime), danger, outline, soft, dashed
 export function Button({ title, icon, kind = 'primary', height = 44, disabled, style, ...props }) {
-  const color = { primary: c.onLime, outline: c.text, soft: c.text, dashed: c.lime }[kind];
+  const color = { primary: c.onLime, danger: c.onLime, outline: c.text, soft: c.text, dashed: c.lime }[kind];
   return (
     <Pressable role="button" disabled={disabled} {...props}
       style={({ pressed }) => [s.button, s[kind], { height, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, style]}>
       {icon && <Icon name={icon} size={18} color={color} stroke={2.4} />}
-      <T w={kind === 'primary' || kind === 'dashed' ? 600 : 500} color={color}>{title}</T>
+      <T w={['primary', 'danger', 'dashed'].includes(kind) ? 600 : 500} color={color}>{title}</T>
     </Pressable>
   );
 }
@@ -142,10 +149,37 @@ export function Dialog({ title, onClose, children }) {
   );
 }
 
-// Alert does nothing in browsers, so use the browser's own dialog there
+// Shows the questions asked by confirm() on the web. Goes in the layout, once.
+let ask = () => {};
+export function ConfirmHost() {
+  const [question, setQuestion] = useState(null);
+  useEffect(() => {
+    ask = setQuestion;
+    return () => { ask = () => {}; };
+  }, []);
+  if (!question) return null;
+
+  const answer = (yes) => { setQuestion(null); question.resolve(yes); };
+  return (
+    <Modal transparent animationType="fade" onRequestClose={() => answer(false)}>
+      <View style={[s.backdrop, { padding: 24 }]}>
+        <Pressable aria-hidden tabIndex={-1} onPress={() => answer(false)} style={[StyleSheet.absoluteFill, { cursor: 'auto' }]} />
+        <View role="alertdialog" aria-label={question.message} style={s.confirm}>
+          <T w="d600" size={19} style={{ lineHeight: 26 }}>{question.message}</T>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button kind="soft" height={48} title="Cancel" style={{ flex: 1 }} onPress={() => answer(false)} />
+            <Button kind={question.action === 'Delete' ? 'danger' : 'primary'} height={48} title={question.action} style={{ flex: 1 }} onPress={() => answer(true)} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+// Resolves to true or false. Phone apps use the phone's own alert, browsers use ConfirmHost.
 export const confirm = (message, action) =>
   Platform.OS === 'web'
-    ? Promise.resolve(window.confirm(message))
+    ? new Promise((resolve) => ask({ message, action, resolve }))
     : new Promise((resolve) =>
         Alert.alert(message, undefined, [
           { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
@@ -158,6 +192,7 @@ export const s = StyleSheet.create({
   card: { backgroundColor: c.card, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 20, gap: 14 },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 18, borderRadius: 12 },
   primary: { backgroundColor: c.lime },
+  danger: { backgroundColor: c.error },
   outline: { borderWidth: 1, borderColor: c.border },
   soft: { backgroundColor: c.raised },
   dashed: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.strong, borderRadius: 14 },
@@ -169,5 +204,6 @@ export const s = StyleSheet.create({
   dialog: { width: '100%', padding: 20, gap: 16, backgroundColor: c.bg },
   dialogWide: { maxWidth: 480, maxHeight: '100%', padding: 24, borderRadius: 20, borderWidth: 1, borderColor: c.border },
   iconButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  confirm: { width: '100%', maxWidth: 380, padding: 22, gap: 22, borderRadius: 22, borderWidth: 1, borderColor: c.border, backgroundColor: c.card },
   close: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
 });

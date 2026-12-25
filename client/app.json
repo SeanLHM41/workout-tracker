@@ -24,7 +24,7 @@
       "backgroundColor": "#0F1012"
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "asyncRoutes": false }],
       "expo-font",
       "expo-secure-store"
     ],
