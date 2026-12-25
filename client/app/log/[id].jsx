@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { api } from '../../src/api';
 import ExercisePicker from '../../src/ExercisePicker';
-import { dayDate, groupByExercise, parseRest, plural, rest, setsText, topSet } from '../../src/format';
+import { dayDate, groupByExercise, parseRest, plural, rest, setsText, topSet, typeRest } from '../../src/format';
 import { c } from '../../src/theme';
 import { Button, Card, confirm, ErrorText, Icon, Input, Page, s, Status, T, useWide } from '../../src/ui';
 
@@ -53,10 +53,15 @@ function payload(row, hint = { kg: '', reps: '' }) {
 }
 
 function SetRow({ row, hint, wide, onChange, onBlur, onTick }) {
+  // Leaving the rest box tidies it: '90' becomes '1:30'
+  const leaveRest = () => {
+    if (row.rest) onChange({ rest: rest(parseRest(row.rest)) });
+    onBlur();
+  };
   const box = (key, label, placeholder, flex) => (
     <Input value={row[key]} editable={!row.busy} placeholder={placeholder} aria-label={`Set ${row.n} ${label}`}
-      inputMode={key === 'kg' ? 'decimal' : key === 'reps' ? 'numeric' : 'text'}
-      onChangeText={(text) => onChange({ [key]: text })} onBlur={onBlur}
+      inputMode={key === 'kg' ? 'decimal' : 'numeric'}
+      onChangeText={(text) => onChange({ [key]: key === 'rest' ? typeRest(text) : text })} onBlur={key === 'rest' ? leaveRest : onBlur}
       style={[{ height: 40, borderRadius: 10, paddingHorizontal: 4, textAlign: 'center', fontFamily: 'Inter_600SemiBold' }, flex]} />
   );
   const comment = (

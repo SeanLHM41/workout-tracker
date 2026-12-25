@@ -35,13 +35,18 @@ export const join = (...parts) => parts.filter(Boolean).join(' · ');
 export const rest = (seconds) =>
   seconds == null ? '—' : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-// '1:30' or '90' -> 90. Blank -> null. Anything else -> NaN.
+// Adds the colon while you type: '145' -> '1:45', '1000' -> '10:00'
+export const typeRest = (text) => {
+  const digits = text.replace(/\D/g, '').slice(0, 4);
+  return digits.length > 2 ? `${digits.slice(0, -2)}:${digits.slice(-2)}` : digits;
+};
+
+// '1:30' or '90' -> 90 seconds. Blank -> null. Anything else -> NaN.
 export const parseRest = (text) => {
   const t = text.trim();
   if (!t) return null;
-  const m = t.match(/^(?:(\d+):([0-5]\d)|(\d+))$/);
-  if (!m) return NaN;
-  return m[3] ? Number(m[3]) : Number(m[1]) * 60 + Number(m[2]);
+  const m = t.match(/^(?:(\d+):)?(\d+)$/);
+  return m ? Number(m[1] ?? 0) * 60 + Number(m[2]) : NaN;
 };
 
 // Groups neighbouring sets at the same weight: '60 kg × 8, 8, 7'
