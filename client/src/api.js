@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 // In development the API runs on port 3000 of the same machine.
 // For the live site, set EXPO_PUBLIC_API_URL before building.
 const BASE =
-  process.env.EXPO_PUBLIC_API_URL ??
+  process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') ??
   (Platform.OS === 'web' && typeof window !== 'undefined'
     ? `http://${window.location.hostname}:3000`
     : 'http://localhost:3000');

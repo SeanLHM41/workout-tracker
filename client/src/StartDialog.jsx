@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { api } from './api';
+import { today } from './format';
 import { Button, Dialog, ErrorText, Input, T } from './ui';
 
 export default function StartDialog({ onClose }) {
@@ -13,7 +14,7 @@ export default function StartDialog({ onClose }) {
   const start = async (chosen) => {
     setBusy(true);
     try {
-      const workout = await api('/workouts', { method: 'POST', body: { name: chosen } });
+      const workout = await api('/workouts', { method: 'POST', body: { name: chosen, workout_date: today() } });
       onClose();
       router.push(`/log/${workout.id}`);
     } catch (err) {

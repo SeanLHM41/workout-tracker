@@ -8,6 +8,12 @@ export const toDate = (text) => {
   return new Date(y, m - 1, d);
 };
 
+// Today where the user is, as 'YYYY-MM-DD'
+export const today = () => {
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+};
+
 export const longDate = (d) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 export const dayName = (text) => DAYS[toDate(text).getDay()].slice(0, 3);
 export const shortDate = (text) => {

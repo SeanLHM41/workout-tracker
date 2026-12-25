@@ -34,14 +34,14 @@ export function AuthProvider({ children }) {
     restore();
   }, [forget, restore]);
 
-  const enter = useCallback(async (path, username, password) => {
-    const { token, user } = await api(path, { method: 'POST', body: { username, password } });
+  const enter = useCallback(async (path, body) => {
+    const { token, user } = await api(path, { method: 'POST', body });
     setToken(token);
     await saveToken(token);
     setState({ status: 'in', user, error: null });
   }, []);
-  const login = useCallback((username, password) => enter('/auth/login', username, password), [enter]);
-  const register = useCallback((username, password) => enter('/auth/register', username, password), [enter]);
+  const login = useCallback((username, password) => enter('/auth/login', { username, password }), [enter]);
+  const register = useCallback((username, password, invite) => enter('/auth/register', { username, password, invite }), [enter]);
 
   const logout = useCallback(async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => {}); // still log out here if the server is down

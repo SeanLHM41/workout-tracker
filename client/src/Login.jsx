@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { useApi } from './api';
 import { useAuth } from './auth';
 import { Logo } from './Shell';
 import { c } from './theme';
@@ -20,9 +21,13 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
+  const [invite, setInvite] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+
+  const options = useApi(joining ? '/auth/options' : null);
+  const inviteRequired = joining && options.data?.inviteRequired;
 
   const switchPage = () => {
     setJoining(!joining);
@@ -35,10 +40,11 @@ export default function Login() {
     if (busy) return;
     if (!username.trim() || !password) return setError(joining ? 'Choose a username and password' : 'Enter your username and password');
     if (joining && password !== again) return setError("The passwords don't match");
+    if (inviteRequired && !invite.trim()) return setError('Enter your invite code');
     setBusy(true);
     setError(null);
     try {
-      await (joining ? register : login)(username, password);
+      await (joining ? register : login)(username, password, invite);
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -76,6 +82,12 @@ export default function Login() {
           <Field label="Confirm password">
             <Input aria-label="Confirm password" secureTextEntry={!show} autoCapitalize="none" autoComplete={autoComplete}
               placeholder="Type it again" value={again} onChangeText={setAgain} onSubmitEditing={submit} />
+          </Field>
+        )}
+        {inviteRequired && (
+          <Field label="Invite code" hint="Ask the owner of this app for it">
+            <Input aria-label="Invite code" autoCapitalize="none" autoCorrect={false} autoComplete="off"
+              placeholder="Enter your invite code" value={invite} onChangeText={setInvite} onSubmitEditing={submit} />
           </Field>
         )}
         <ErrorText>{error}</ErrorText>
