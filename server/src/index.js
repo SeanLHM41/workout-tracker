@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import pool from './db/pool.js';
-import userRoutes from './route/userRoutes.js';
+import authRoutes from './route/authRoutes.js';
 import exerciseRoutes from './route/exerciseRoutes.js';
 import workoutRoutes from './route/workoutRoutes.js';
 import setRoutes from './route/setRoutes.js';
@@ -16,7 +16,7 @@ const port = process.env.PORT;
 app.use(cors({ origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:8081' }));
 app.use(express.json());
 
-app.use('/users', userRoutes);
+app.use('/auth', authRoutes);
 app.use('/exercises',requireAuth, exerciseRoutes);
 app.use('/workouts', requireAuth, workoutRoutes);
 app.use('/sets', requireAuth, setRoutes);
