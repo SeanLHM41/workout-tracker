@@ -35,14 +35,26 @@ const makeBlock = (exercise, sets = [], finished = false) => {
   return { id: exercise.id, name: exercise.name, last: exercise.last_sets, rows };
 };
 
-// Puts sets you hadn't ticked yet back in, after visiting another tab.
-// Ticked sets always come from the server.
+// Has a ticked set been changed since it was saved?
+const isEdited = (row) => {
+  try {
+    return row.id != null && JSON.stringify(payload(row)) !== row.saved;
+  } catch {
+    return true; // half-typed
+  }
+};
+
+// Puts back what wasn't saved yet, after visiting another tab or reopening the page.
+// Ticked sets come from the server, plus any edit that hadn't reached it.
 const withDraft = (loaded, draft, exercises) => {
   if (!draft) return loaded;
   const kept = draft.map((d) => {
     const exercise = exercises.find((e) => e.id === d.id);
     if (!exercise) return null; // deleted since
-    const saved = loaded.find((b) => b.id === d.id)?.rows.filter((r) => r.id != null) ?? [];
+    const saved = (loaded.find((b) => b.id === d.id)?.rows.filter((r) => r.id != null) ?? []).map((r) => {
+      const mine = d.rows.find((x) => x.id === r.id);
+      return mine && mine.saved === r.saved && isEdited(mine) ? { ...mine, busy: false } : r;
+    });
     const unsaved = d.rows.filter((r) => r.id == null && !saved.some((x) => x.n === r.n)).map((r) => ({ ...r, busy: false }));
     return { ...d, name: exercise.name, last: exercise.last_sets, rows: [...saved, ...unsaved].sort((a, b) => a.n - b.n) };
   });
@@ -158,30 +170,6 @@ export default function Log() {
   const [leaving, setLeaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    if (String(started?.workout.id) === String(id)) return;
-    let current = true;
-    queue.then(() => Promise.all([api(`/workouts/${id}`), api(`/exercises?excludeWorkout=${id}`)])).then(([w, all]) => {
-      if (!current) return;
-      const draft = drafts.get(id);
-      const saved = groupByExercise(w.sets).map((g) => makeBlock(all.find((e) => e.id === g.id), g.sets, Boolean(w.finished_at)));
-      const loaded = withDraft(saved, draft?.blocks, all);
-      setWorkout(w);
-      setExercises(all);
-      setBlocks(loaded);
-      setOpen(draft ? draft.open : loaded.at(-1)?.id ?? null);
-      setNote(w.note ?? '');
-      setError(null);
-    }).catch((err) => current && setError(err.message));
-    return () => { current = false; };
-  }, [id, attempt, started]);
-
-  useEffect(() => {
-    if (workout) drafts.set(id, { blocks, open });
-  }, [id, workout, blocks, open]);
-
-  if (!workout) return <Page><Status error={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></Page>;
-
   const patchRow = (blockId, n, changes) =>
     setBlocks((all) => all.map((b) => b.id !== blockId ? b
       : { ...b, rows: b.rows.map((r) => (r.n === n ? { ...r, ...changes } : r)) }));
@@ -193,9 +181,9 @@ export default function Log() {
     patchRow(block.id, row.n, { saved: JSON.stringify(body) });
   };
 
-  const saveNote = async () => {
-    if (note.trim() === (workout.note ?? '')) return;
-    const updated = await enqueue(() => api(`/workouts/${id}`, { method: 'PATCH', body: { note } }));
+  const saveNote = async (text = note, saved = workout.note) => {
+    if (text.trim() === (saved ?? '')) return;
+    const updated = await enqueue(() => api(`/workouts/${id}`, { method: 'PATCH', body: { note: text } }));
     setWorkout((w) => ({ ...w, note: updated.note }));
   };
 
@@ -210,6 +198,35 @@ export default function Log() {
       return false;
     }
   };
+
+  useEffect(() => {
+    if (String(started?.workout.id) === String(id)) return;
+    let current = true;
+    queue.then(() => Promise.all([api(`/workouts/${id}`), api(`/exercises?excludeWorkout=${id}`)])).then(([w, all]) => {
+      if (!current) return;
+      const draft = drafts.get(id);
+      const saved = groupByExercise(w.sets).map((g) => makeBlock(all.find((e) => e.id === g.id), g.sets, Boolean(w.finished_at)));
+      const loaded = withDraft(saved, draft?.blocks, all);
+      setWorkout(w);
+      setExercises(all);
+      setBlocks(loaded);
+      setOpen(draft ? draft.open : loaded.at(-1)?.id ?? null);
+      const noteText = draft && draft.savedNote === w.note ? draft.note : w.note ?? '';
+      setNote(noteText);
+      // Send anything that was typed but hadn't been saved when the page closed
+      attemptTo(async () => {
+        await saveNote(noteText, w.note);
+        for (const b of loaded) for (const r of b.rows) if (isEdited(r)) await saveEdit(b, r);
+      });
+    }).catch((err) => current && setError(err.message));
+    return () => { current = false; };
+  }, [id, attempt, started]);
+
+  useEffect(() => {
+    if (workout) drafts.set(id, { blocks, open, note, savedNote: workout.note });
+  }, [id, workout, blocks, open, note]);
+
+  if (!workout) return <Page><Status error={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></Page>;
 
   const tick = (block, row, i) => attemptTo(async () => {
     if (row.id != null) {

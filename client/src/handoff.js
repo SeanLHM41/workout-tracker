@@ -10,6 +10,37 @@ export const takeHandOff = (id) => {
   return found;
 };
 
-// What's on the log screen but not saved yet, so you can visit another tab and come back.
-// Kept until you finish or delete the workout, or refresh the page.
-export const drafts = new Map();
+// What's on the log screen but not saved to the server yet. Browsers store it on the device as you type,
+// so it's still there if the phone closes the page while you rest. Kept until you finish or delete the workout.
+const KEY = 'workout-log-drafts';
+const LIMIT = 5; // only the workouts you touched last
+
+const read = () => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY)) ?? [];
+  } catch {
+    return []; // no storage here (the phone app), or it can't be read
+  }
+};
+const memory = new Map(read());
+
+const store = () => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify([...memory].slice(-LIMIT)));
+  } catch {
+    // Storage is off or full: drafts still last until the page closes
+  }
+};
+
+export const drafts = {
+  get: (id) => memory.get(String(id)),
+  set: (id, draft) => {
+    memory.delete(String(id)); // so the newest is last
+    memory.set(String(id), draft);
+    store();
+  },
+  delete: (id) => {
+    memory.delete(String(id));
+    store();
+  },
+};
