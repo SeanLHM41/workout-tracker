@@ -3,7 +3,7 @@ import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActive } from './active';
 import { useAuth } from './auth';
-import { c, gradient, surface } from './theme';
+import { c, gradient, surface, tabOn } from './theme';
 import { rest } from './format';
 import { useTimer } from './timer';
 import { Icon, LinkBox, s, T, useWide } from './ui';
@@ -36,7 +36,7 @@ const useTabs = (tabs, path) => {
 function TimerLabel({ on }) {
   const { seconds, running, started } = useTimer();
   return (
-    <T w={on || running ? 600 : 500} size={11} color={on ? c.onLime : running ? c.lime : c.muted} style={{ fontVariant: ['tabular-nums'] }}>
+    <T w={on || running ? 600 : 500} size={11} color={on || running ? c.lime : c.muted} style={{ fontVariant: ['tabular-nums'] }}>
       {started ? rest(seconds) : 'Timer'}
     </T>
   );
@@ -106,11 +106,11 @@ const Tabs = ({ path, bottom }) => {
     <View role="navigation" aria-label="Main"
       style={{ ...surface, flexDirection: 'row', gap: 4, marginTop: 6, marginHorizontal: 14, marginBottom: Math.max(12, bottom), padding: 4, borderRadius: 19 }}>
       {tabs.map(({ on, live, ...t }) => {
-        const color = on ? c.onLime : live ? c.lime : c.muted;
+        const color = on || live ? c.lime : c.muted;
         return (
           <LinkBox key={t.label} href={t.href} aria-current={on ? 'page' : undefined}
             style={{ flex: 1, alignItems: 'center' }}>
-            <View style={{ width: 62, height: 48, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 15, backgroundColor: on ? c.lime : 'transparent' }}>
+            <View style={{ width: '100%', height: 48, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 15, backgroundColor: on ? tabOn : 'transparent' }}>
               <Icon name={t.icon} size={19} color={color} />
               {t.href === '/timer' ? <TimerLabel on={on} />
                 : <T w={on ? 600 : 500} size={11} color={color}>{t.label}</T>}

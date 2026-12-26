@@ -3,22 +3,23 @@ import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { findActive, setActive } from '../src/active';
 import { useApi } from '../src/api';
-import { dayDate, duration, groupByExercise, join, longDate, plural, thisWeek, today, topSet } from '../src/format';
+import { dayDate, duration, groupByExercise, join, lastWeek, longDate, plural, thisWeek, today, topSet, weekday } from '../src/format';
+import { canRepeat, useRepeat } from '../src/repeat';
 import { Account } from '../src/Shell';
 import StartDialog from '../src/StartDialog';
 import { accentFor, c, categoryAccent, tint } from '../src/theme';
 import WorkoutRow from '../src/WorkoutRow';
-import { Banner, Button, Card, H1, H2, Icon, LinkBox, Page, s, Status, T, TextLink, Tile, useWide } from '../src/ui';
+import { Banner, Button, Card, ErrorText, H1, H2, Icon, LinkBox, Page, s, Status, T, TextLink, Tile, useWide } from '../src/ui';
 
-function LastWorkout({ workout, style }) {
+function LastWorkout({ workout, repeating, style }) {
   const { data, error, reload } = useApi(`/workouts/${workout.id}`);
   return (
     <Card style={style}>
       <View style={[s.row, { gap: 12 }]}>
         <Tile accent={accentFor(workout.name)} />
         <View style={{ flex: 1 }}>
-          <H2>{workout.name ?? 'Workout'}</H2>
-          <T size={12} color={c.muted}>{join(dayDate(workout.workout_date), duration(workout), plural(workout.set_count, 'set'))}</T>
+          <H2>{repeating ? "What you'll repeat" : workout.name ?? 'Workout'}</H2>
+          <T size={12} color={c.muted}>{join(repeating && (workout.name ?? 'Workout'), dayDate(workout.workout_date), duration(workout), plural(workout.set_count, 'set'))}</T>
         </View>
         <TextLink href={`/history/${workout.id}`}>View</TextLink>
       </View>
@@ -85,17 +86,32 @@ export default function Today() {
     if (workouts.data) setActive(active?.id ?? null);
   }, [workouts.data, active]);
   const past = workouts.data?.filter((w) => w !== active) ?? [];
+  // Did you train on this day last week? Then offer the same workout, unless you've done it already today.
+  const weekly = !active && past.find((w) => w.workout_date === lastWeek() && canRepeat(w)
+    && !past.some((x) => x.workout_date === today() && x.name === w.name));
+  const { repeat, busy, error: problem } = useRepeat();
   const resume = () => router.push(`/log/${active.id}`);
   const hero = active
     ? <Hero icon="right" accent={accentFor(active.name)} title={`Resume ${active.name ?? 'workout'}`} note={`${plural(active.set_count, 'set')} done so far`} onPress={resume} />
-    : <Hero icon="plus" title="Start workout" disabled={!workouts.data} onPress={() => setStarting(true)}
+    : weekly ? (
+      <>
+        <Hero icon="repeat" accent={accentFor(weekly.name)} title={`Repeat ${weekly.name ?? 'workout'}`} disabled={busy} onPress={() => repeat(weekly.id)}
+          note={join(`Same as last ${weekday(weekly.workout_date)}`, plural(weekly.set_count, 'set'))} />
+        <Button kind="soft" icon="plus" title="Start something else" disabled={busy} onPress={() => setStarting(true)} />
+      </>
+    ) : <Hero icon="plus" title="Start workout" disabled={!workouts.data} onPress={() => setStarting(true)}
         note={past[0] ? `Last time: ${join(past[0].name ?? 'Workout', dayDate(past[0].workout_date))}` : 'Log your first one'} />;
   const action = active
     ? <Button title={`Resume ${active.name ?? 'workout'}`} onPress={resume} />
-    : <Button icon="plus" title="Start workout" disabled={!workouts.data} onPress={() => setStarting(true)} />;
+    : weekly ? (
+      <View style={[s.row, { gap: 10 }]}>
+        <Button kind="soft" icon="plus" title="Start something else" disabled={busy} onPress={() => setStarting(true)} />
+        <Button icon="repeat" title={`Repeat ${weekly.name ?? 'workout'}`} disabled={busy} onPress={() => repeat(weekly.id)} />
+      </View>
+    ) : <Button icon="plus" title="Start workout" disabled={!workouts.data} onPress={() => setStarting(true)} />;
 
   return (
-    <Page gap={wide ? 18 : 12} accent={active ? accentFor(active.name) : c.lime}>
+    <Page gap={wide ? 18 : 12} accent={active || weekly ? accentFor((active || weekly).name) : c.lime}>
       <View style={wide ? [s.between, { alignItems: 'flex-end' }] : { gap: 12 }}>
         <View style={{ gap: 3 }}>
           <T size={13} color={c.muted}>{longDate(new Date())}</T>
@@ -103,6 +119,7 @@ export default function Today() {
         </View>
         {wide ? action : hero}
       </View>
+      <ErrorText>{problem}</ErrorText>
 
       {!workouts.data && <Status error={workouts.error} onRetry={workouts.reload} />}
       {workouts.data?.length > 0 && <Week workouts={workouts.data} />}
@@ -110,7 +127,7 @@ export default function Today() {
 
       {past.length > 0 && (
         <View style={wide ? { flexDirection: 'row', gap: 18, alignItems: 'flex-start' } : { gap: 12 }}>
-          <LastWorkout workout={past[0]} style={wide && { flex: 1 }} />
+          <LastWorkout workout={weekly || past[0]} repeating={Boolean(weekly)} style={wide && { flex: 1 }} />
           <Card style={wide && { flex: 1 }}>
             <View style={s.between}><H2>Personal bests</H2><TextLink href="/progress">See progress</TextLink></View>
             {!bests.data && <Status error={bests.error} onRetry={bests.reload} />}

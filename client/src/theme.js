@@ -43,6 +43,9 @@ export const accentFor = (name = '') => {
 export const tint = (accent) => ({ gap: 1, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 13,
   ...gradient(`linear-gradient(160deg, ${mix(accent, c.raised, 0.15)}, ${c.raised} 70%)`, c.raised) });
 
+// The tab you're on
+export const tabOn = mix(c.lime, '#202328', 0.15);
+
 // Exercises use the same colours, by category
 export const categoryAccent = (category) => ({ Push: '#D4F25A', Pull: '#7CC7FF', Legs: '#FFB05C' })[category] ?? '#C4A5FF';
 

@@ -19,6 +19,13 @@ export const thisWeek = () => {
   return DAYS.map((_, i) => isoDate(new Date(now.getFullYear(), now.getMonth(), monday + i)));
 };
 
+// The same weekday last week, as 'YYYY-MM-DD'
+export const lastWeek = () => {
+  const now = new Date();
+  return isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
+};
+
+export const weekday = (text) => DAYS[toDate(text).getDay()]; // Tuesday
 export const longDate = (d) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 export const dayName = (text) => DAYS[toDate(text).getDay()].slice(0, 3);
 export const shortDate = (text) => {

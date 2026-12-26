@@ -37,6 +37,7 @@ const PATHS = {
   left: 'M15 6l-6 6 6 6',
   right: 'M9 6l6 6-6 6',
   timer: 'M12 9.5V13l2.5 2M9.5 2h5M12 2v3',
+  repeat: 'M4 11V9a3 3 0 013-3h12M16 3l3 3-3 3M20 13v2a3 3 0 01-3 3H5M8 21l-3-3 3-3',
   note: 'M5 4h14v11l-5 5H5zM14 20v-5h5',
   search: 'M20 20l-4-4',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',

@@ -5,9 +5,10 @@ import { clearActive, setActive } from '../../src/active';
 import { api } from '../../src/api';
 import ExerciseForm from '../../src/ExerciseForm';
 import ExercisePicker from '../../src/ExercisePicker';
-import { dayDate, groupByExercise, parseRest, plural, rest, setsText, topSet, typeRest } from '../../src/format';
+import { dayDate, groupByExercise, join, parseRest, plural, rest, setsText, topSet, typeRest } from '../../src/format';
 import { drafts, takeHandOff } from '../../src/handoff';
-import { accentFor, c, font, surface } from '../../src/theme';
+import { changes, sameWeight, wasText } from '../../src/repeat';
+import { accentFor, c, font, mix, surface } from '../../src/theme';
 import { Button, Card, confirm, ErrorText, H1, H2, Icon, IconButton, Input, Page, Ring, s, Status, T, useWide } from '../../src/ui';
 
 // A row is one set. It has an id once it's ticked, which means it's saved in the database.
@@ -36,6 +37,9 @@ const makeBlock = (exercise, sets = [], finished = false) => {
   return { id: exercise.id, name: exercise.name, last: exercise.last_sets, rows };
 };
 
+// Did this exercise come from the workout you're repeating?
+const isCopied = (block) => block.rows.some((r) => r.was);
+
 // Has a ticked set been changed since it was saved?
 const isEdited = (row) => {
   try {
@@ -52,7 +56,9 @@ const withDraft = (loaded, draft, exercises) => {
   const kept = draft.map((d) => {
     const exercise = exercises.find((e) => e.id === d.id);
     if (!exercise) return null; // deleted since
-    const saved = (loaded.find((b) => b.id === d.id)?.rows.filter((r) => r.id != null) ?? []).map((r) => {
+    const saved = (loaded.find((b) => b.id === d.id)?.rows.filter((r) => r.id != null) ?? []).map((row) => {
+      const { was, said } = d.rows.find((x) => x.n === row.n) ?? {};
+      const r = { ...row, was, said }; // the server doesn't know what a set was copied from
       const mine = d.rows.find((x) => x.id === r.id);
       return mine && mine.saved === r.saved && isEdited(mine) ? { ...mine, busy: false } : r;
     });
@@ -70,9 +76,11 @@ const enqueue = (job) => {
   return run;
 };
 
-// The grey suggestion in an empty box: your previous set's weight, and last time's reps
+// The grey suggestion in an empty box: the number it was copied with, or your previous set's weight and last time's reps
 const hintFor = (block, i) => {
   if (i < 0) return { kg: '', reps: '' };
+  const copied = block.rows[i]?.was;
+  if (copied) return { kg: copied.kg, reps: copied.reps };
   const before = hintFor(block, i - 1);
   const prev = block.rows[i - 1];
   const last = block.last[i] ?? block.last.at(-1);
@@ -93,8 +101,13 @@ function payload(row, hint = { kg: '', reps: '' }, position = row.n) {
   return { weightKg: Number(kg.replace(',', '.')), reps: Number(reps), restSeconds, comment: row.comment };
 }
 
-function SetRow({ row, position, hint, wide, onChange, onBlur, onTick, onDelete }) {
+// Looks like 13px text, but the box is really 16px so iPhones don't zoom in when you tap it
+const SMALL = { width: '123%', height: 39, flexShrink: 0, paddingHorizontal: 4, transform: [{ scale: 0.8125 }], transformOrigin: '0% 0%' };
+
+function SetRow({ row, position, hint, copied, wide, onChange, onBlur, onTick, onDelete }) {
   const done = row.id != null;
+  const diff = changes(row);
+  const note = row.was ? wasText(row) : copied ? 'new set' : '';
   // Leaving the rest box tidies it: '90' becomes '1:30'
   const leaveRest = () => {
     if (row.rest) onChange({ rest: rest(parseRest(row.rest)) });
@@ -105,14 +118,14 @@ function SetRow({ row, position, hint, wide, onChange, onBlur, onTick, onDelete 
       selectTextOnFocus inputMode={key === 'kg' ? 'decimal' : 'numeric'}
       onChangeText={(text) => onChange({ [key]: key === 'rest' ? typeRest(text) : text })} onBlur={key === 'rest' ? leaveRest : onBlur}
       style={[{ height: 40, borderRadius: 10, paddingHorizontal: 2, textAlign: 'center', fontFamily: font.d600 },
-        done && { backgroundColor: c.bg }, flex]} />
+        done && { backgroundColor: c.bg }, diff[key] && { color: c.lime }, flex]} />
   );
   const comment = (
-    <Input value={row.comment} editable={!row.busy} placeholder="Add a comment…" aria-label={`Set ${position} comment`} maxLength={200}
+    <Input value={row.comment} editable={!row.busy} placeholder={row.said ? `Last time: ${row.said}` : 'Add a comment…'} aria-label={`Set ${position} comment`} maxLength={200}
       onChangeText={(text) => onChange({ comment: text })} onBlur={onBlur}
-      style={[{ flex: 1, height: 36, borderRadius: 10, paddingHorizontal: 4, backgroundColor: 'transparent' }, wide && { height: 40, paddingHorizontal: 10, fontSize: 14 }]} />
+      style={[{ borderRadius: 10, backgroundColor: 'transparent' }, wide ? { flex: 1, height: 40, paddingHorizontal: 10, fontSize: 14 } : SMALL]} />
   );
-  const remove = <IconButton icon="trash" label={`Delete set ${position}`} disabled={row.busy} onPress={onDelete} style={{ height: 36 }} />;
+  const remove = <IconButton icon="trash" label={`Delete set ${position}`} disabled={row.busy} onPress={onDelete} style={{ height: wide ? 36 : 32 }} />;
   const size = (w) => (wide ? { width: w } : { flex: 1 });
   return (
     <View style={[{ marginHorizontal: -6, padding: 6, borderRadius: 14, backgroundColor: done ? c.limeSoft : 'transparent' }, !wide && { paddingBottom: 0 }]}>
@@ -130,7 +143,14 @@ function SetRow({ row, position, hint, wide, onChange, onBlur, onTick, onDelete 
         </Pressable>
         {wide && remove}
       </View>
-      {!wide && <View style={[s.row, { paddingLeft: 24 }]}>{comment}{remove}</View>}
+      {!wide && (
+        <View style={[s.row, { paddingLeft: 22 }]}>
+          <View style={{ flex: 1, height: 32, overflow: 'hidden' }}>{comment}</View>
+          {note !== '' && <T size={12} w={500} color={c.lime} style={{ paddingLeft: 8 }}>{note}</T>}
+          {remove}
+        </View>
+      )}
+      {wide && note !== '' && <T size={12} w={500} color={c.lime} style={{ paddingLeft: 26, paddingTop: 4 }}>{note}</T>}
     </View>
   );
 }
@@ -167,8 +187,10 @@ function Log({ id }) {
   const [started] = useState(() => takeHandOff(id)); // set only when you've just started this workout
   const [workout, setWorkout] = useState(started?.workout ?? null);
   const [exercises, setExercises] = useState(started?.exercises ?? []);
-  const [blocks, setBlocks] = useState([]);
-  const [open, setOpen] = useState(null);
+  const [copy] = useState(() => (started ? drafts.get(id) : null)); // filled in already if you're repeating a workout
+  const [blocks, setBlocks] = useState(copy?.blocks ?? []);
+  const [open, setOpen] = useState(copy?.open ?? null);
+  const [from, setFrom] = useState(copy?.from ?? null); // the workout this one was copied from
   const [note, setNote] = useState('');
   const [renaming, setRenaming] = useState(null); // the new name while you type it
   const [error, setError] = useState(null);
@@ -219,6 +241,7 @@ function Log({ id }) {
       setWorkout(w);
       setExercises(all);
       setBlocks(loaded);
+      setFrom(draft?.from ?? null);
       setOpen(draft ? draft.open : loaded.at(-1)?.id ?? null);
       const noteText = draft && draft.savedNote === w.note ? draft.note : w.note ?? '';
       setNote(noteText);
@@ -235,8 +258,8 @@ function Log({ id }) {
   }, [id, attempt, started]);
 
   useEffect(() => {
-    if (workout) drafts.set(id, { blocks, open, note, savedNote: workout.note });
-  }, [id, workout, blocks, open, note]);
+    if (workout) drafts.set(id, { blocks, open, note, savedNote: workout.note, from });
+  }, [id, workout, blocks, open, note, from]);
 
   if (!workout) return <Page><Status error={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></Page>;
 
@@ -317,8 +340,29 @@ function Log({ id }) {
     setEditing(null);
   };
 
+  // In a copied exercise, a new set starts with the numbers of the one before it
   const addSet = (block) =>
-    setBlocks((all) => all.map((b) => (b.id !== block.id ? b : { ...b, rows: [...b.rows, blankRow(nextNumber(b.rows))] })));
+    setBlocks((all) => all.map((b) => {
+      if (b.id !== block.id) return b;
+      const { kg, reps, rest: time } = b.rows.at(-1);
+      return { ...b, rows: [...b.rows, { ...blankRow(nextNumber(b.rows)), ...(isCopied(b) && { kg, reps, rest: time }) }] };
+    }));
+
+  // Puts the copied sets back. Ticked ones are saved already, so they stay as they are.
+  const reset = async () => {
+    if (!(await confirm(`Put the numbers from ${dayDate(from.date)} back? Sets you've ticked stay as they are.`, 'Reset'))) return;
+    setBlocks((all) => {
+      const ticked = (b) => b?.rows.filter((r) => r.id != null || r.busy) ?? [];
+      const copied = from.blocks.map((b) => {
+        const mine = all.find((x) => x.id === b.id);
+        const kept = ticked(mine);
+        const rows = [...kept, ...b.rows.filter((r) => !kept.some((k) => k.n === r.n))].sort((x, y) => x.n - y.n);
+        return { ...(mine ?? b), rows };
+      });
+      const added = all.filter((b) => !from.blocks.some((x) => x.id === b.id)).map((b) => ({ ...b, rows: ticked(b) }));
+      return [...copied, ...added.filter((b) => b.rows.length > 0)];
+    });
+  };
 
   const finish = async () => {
     const rows = blocks.flatMap((b) => b.rows);
@@ -335,7 +379,7 @@ function Log({ id }) {
     if (!ok) return setLeaving(false);
     drafts.delete(id);
     clearActive(id);
-    router.replace(`/history/${id}`);
+    router.replace(from ? `/history/${id}?from=${from.id}` : `/history/${id}`);
   };
 
   const discard = async () => {
@@ -395,6 +439,15 @@ function Log({ id }) {
         {wide && <Button title={finishTitle} disabled={leaving} onPress={finish} />}
       </View>
       <ErrorText>{error}</ErrorText>
+      {from && !workout.finished_at && (
+        <View style={[s.row, { gap: 10, paddingLeft: 12, paddingRight: 4, borderRadius: 14, backgroundColor: c.limeSoft }]}>
+          <Icon name="repeat" size={18} color={c.lime} />
+          <T size={13} style={{ flex: 1 }}>Copied from <T size={13} w={600}>{dayDate(from.date)}</T></T>
+          <Pressable role="button" onPress={reset} style={{ height: 44, paddingHorizontal: 10, justifyContent: 'center' }}>
+            <T size={13} w={500} color={c.lime}>Reset</T>
+          </Pressable>
+        </View>
+      )}
 
       <View style={wide ? { flexDirection: 'row', gap: 20, alignItems: 'flex-start' } : { gap: 10 }}>
         {!wide && noteBox}
@@ -402,6 +455,8 @@ function Log({ id }) {
           {blocks.map((b) => {
             const isOpen = b.id === open;
             const last = b.last.length > 0;
+            const copied = isCopied(b);
+            const same = isOpen && sameWeight(b.rows);
             const own = exercises.find((e) => e.id === b.id && e.is_custom);
             return (
               <Card key={b.id} style={{ gap: 8 }}>
@@ -413,6 +468,7 @@ function Log({ id }) {
                       <T size={12} color={c.muted}>
                         {isOpen
                           ? last ? `Last time: ${setsText(b.last)}` : 'First time doing this one'
+                          : copied ? join(plural(b.rows.length, 'set'), b.rows[0].kg && `${b.rows[0].kg} kg`, b.rows[0].rest && `rest ${b.rows[0].rest}`)
                           : last ? `Last time ${setsText([topSet(b.last)])}` : 'First time doing this one'}
                       </T>
                     </View>
@@ -424,11 +480,17 @@ function Log({ id }) {
                   <>
                     <Head wide={wide} />
                     {b.rows.map((r, i) => (
-                      <SetRow key={r.n} row={r} position={i + 1} hint={hintFor(b, i)} wide={wide}
+                      <SetRow key={r.n} row={r} position={i + 1} hint={hintFor(b, i)} copied={copied} wide={wide}
                         onChange={(changes) => patchRow(b.id, r.n, changes)}
                         onBlur={() => r.id != null && attemptTo(() => saveEdit(b, r))}
                         onTick={() => tick(b, r, i)} onDelete={() => removeSet(b, r, i)} />
                     ))}
+                    {same && (
+                      <Pressable role="button" onPress={() => same.numbers.forEach((n) => patchRow(b.id, n, { kg: same.kg }))}
+                        style={{ height: 38, paddingHorizontal: 16, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: mix(c.lime, c.raised, 0.12), alignSelf: wide ? 'flex-start' : 'stretch' }}>
+                        <T size={13} w={600} color={c.lime}>Use {same.kg} kg for the next {same.numbers.length === 1 ? 'set' : `${same.numbers.length} sets`} too</T>
+                      </Pressable>
+                    )}
                     <Button kind="soft" height={38} title="+ Add set" style={wide && { alignSelf: 'flex-start' }} onPress={() => addSet(b)} />
                   </>
                 )}

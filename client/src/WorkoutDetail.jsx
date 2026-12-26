@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { clearActive } from './active';
 import { api, useApi } from './api';
-import { clock, dayDate, duration, groupByExercise, join, rest, topSet } from './format';
+import { clock, dayDate, duration, groupByExercise, join, plural, rest, topSet, weekday } from './format';
 import { drafts } from './handoff';
+import { compare, useRepeat } from './repeat';
 import { accentFor, c, mix } from './theme';
 import { Banner, Button, Card, confirm, ErrorText, H2, Icon, IconButton, s, Status, T, TextLink, useWide } from './ui';
 
@@ -39,10 +40,43 @@ function SetLine({ set, position, top, accent }) {
   );
 }
 
+// Shown right after finishing a repeated workout
+function Changes({ workout, source }) {
+  const { data: before } = useApi(`/workouts/${source}`);
+  if (!before) return null; // still loading, or deleted since
+  const found = compare(before.sets, workout.sets);
+  return (
+    <>
+      <Card style={{ gap: 0 }}>
+        <View style={[s.between, { paddingBottom: 6 }]}>
+          <H2 style={{ flex: 1 }}>Changed since {dayDate(before.workout_date)}</H2>
+          <T size={12} color={c.muted}>{plural(found.length, 'set')}</T>
+        </View>
+        {found.length === 0 && <T color={c.muted}>Same weights, reps and rest as last time.</T>}
+        {found.map((f, i) => (
+          <View key={f.key} style={[s.between, { paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderColor: c.border }]}>
+            <View style={{ flex: 1 }}><T>{f.name}</T><T size={12} color={c.muted}>Set {f.n}</T></View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <T size={12} color={c.muted}>{f.from}</T>
+              <T w={600} color={f.to === 'Skipped' ? c.muted : c.lime}>{f.to}</T>
+            </View>
+          </View>
+        ))}
+      </Card>
+      <View style={[s.row, { gap: 10, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, backgroundColor: c.limeSoft }]}>
+        <Icon name="repeat" size={18} color={c.lime} />
+        <T size={13} style={{ flex: 1 }}><T size={13} w={600}>Next {weekday(workout.workout_date)}</T> will offer this workout to repeat.</T>
+      </View>
+    </>
+  );
+}
+
 export default function WorkoutDetail({ id, onDeleted }) {
   const wide = useWide();
   const router = useRouter();
   const { data: workout, error, reload } = useApi(`/workouts/${id}`);
+  const { from } = useLocalSearchParams();
+  const { repeat, busy: repeating, error: repeatError } = useRepeat();
   const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(false);
   if (!workout) return <Status error={error} onRetry={reload} />;
@@ -75,6 +109,10 @@ export default function WorkoutDetail({ id, onDeleted }) {
         <Stat label={workout.sets.length === 1 ? 'Set' : 'Sets'} value={workout.sets.length} />
         <Stat label="kg lifted" value={Math.round(volume).toLocaleString()} />
       </Card>
+      {workout.finished_at && workout.sets.length > 0 && !from && (
+        <Button icon="repeat" title="Repeat this workout" disabled={busy || repeating} onPress={() => repeat(id)} />
+      )}
+      <ErrorText>{repeatError}</ErrorText>
       <View style={[s.row, { gap: 10 }]}>
         <Button kind={workout.finished_at ? 'soft' : 'primary'} icon={workout.finished_at ? 'edit' : 'right'} style={{ flex: 1 }}
           title={workout.finished_at ? 'Edit workout' : 'Continue workout'} disabled={busy} onPress={() => router.push(`/log/${id}`)} />
@@ -87,6 +125,7 @@ export default function WorkoutDetail({ id, onDeleted }) {
           <Icon name="note" size={18} color={accent} /><T style={{ flex: 1 }}>{workout.note}</T>
         </View>
       )}
+      {from && workout.finished_at && <Changes workout={workout} source={from} />}
       {groups.length === 0 && <T color={c.muted}>No sets logged.</T>}
       {groups.map((g) => {
         const top = topSet(g.sets);
