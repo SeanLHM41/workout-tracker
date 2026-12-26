@@ -25,6 +25,7 @@ export function H1({ children, size }) {
 export const H2 = (props) => <T role="heading" aria-level={2} w="d600" size={15} {...props} />;
 
 const PATHS = {
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   dumbbell: 'M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12',
   clock: 'M12 7v5l3 2',
   chart: 'M4 19h16M6 15l4-4 3 3 5-6',

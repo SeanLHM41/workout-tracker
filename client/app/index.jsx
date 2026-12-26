@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { findActive, setActive } from '../src/active';
 import { useApi } from '../src/api';
 import { dayDate, duration, groupByExercise, join, longDate, plural, thisWeek, today, topSet } from '../src/format';
 import { Account } from '../src/Shell';
@@ -8,9 +9,6 @@ import StartDialog from '../src/StartDialog';
 import { accentFor, c, categoryAccent, tint } from '../src/theme';
 import WorkoutRow from '../src/WorkoutRow';
 import { Banner, Button, Card, H1, H2, Icon, LinkBox, Page, s, Status, T, TextLink, Tile, useWide } from '../src/ui';
-
-// An unfinished workout counts as "in progress" for this long
-const RESUME_MS = 12 * 60 * 60 * 1000;
 
 function LastWorkout({ workout, style }) {
   const { data, error, reload } = useApi(`/workouts/${workout.id}`);
@@ -82,7 +80,10 @@ export default function Today() {
   const workouts = useApi('/workouts');
   const bests = useApi('/exercises/personal-bests');
 
-  const active = workouts.data?.find((w) => !w.finished_at && Date.now() - new Date(w.started_at) < RESUME_MS);
+  const active = workouts.data && findActive(workouts.data);
+  useEffect(() => {
+    if (workouts.data) setActive(active?.id ?? null);
+  }, [workouts.data, active]);
   const past = workouts.data?.filter((w) => w !== active) ?? [];
   const resume = () => router.push(`/log/${active.id}`);
   const hero = active

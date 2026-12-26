@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useApi } from '../src/api';
 import Chart from '../src/Chart';
 import ExercisePicker from '../src/ExercisePicker';
+import LookBack from '../src/LookBack';
 import { dayDate, plural, setsText, shortDate, topSet } from '../src/format';
 import { c, gradient, tint } from '../src/theme';
 import { Card, H1, H2, Icon, LinkBox, Page, s, Status, T, useWide } from '../src/ui';
@@ -72,6 +73,7 @@ export default function Progress() {
     <Page>
       <View style={[s.between, { flexWrap: 'wrap' }]}>
         <H1>Progress</H1>
+        {!wide && <View style={{ width: '100%' }}><LookBack on="/progress" /></View>}
         {exercise && (
           <View style={wide ? [s.row, { gap: 12 }] : { width: '100%', gap: 12 }}>
             <Pressable role="button" aria-label={`Choose exercise, showing ${exercise.name}`} onPress={() => setChoosing(true)}

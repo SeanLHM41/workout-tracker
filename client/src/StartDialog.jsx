@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
+import { setActive } from './active';
 import { api } from './api';
 import { today } from './format';
 import { handOff } from './handoff';
@@ -9,6 +10,7 @@ import { Button, Dialog, ErrorText, Icon, Input, T, Tile } from './ui';
 
 export default function StartDialog({ onClose }) {
   const router = useRouter();
+  const path = usePathname();
   const [name, setName] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -25,8 +27,10 @@ export default function StartDialog({ onClose }) {
         exercises.current,
       ]);
       if (list) handOff(workout, list); // if that failed, the log screen loads them itself
+      setActive(workout.id);
       onClose();
-      router.push(`/log/${workout.id}`);
+      // The Workout page would only send you back here, so it's left out of the back button's history
+      (path === '/workout' ? router.replace : router.push)(`/log/${workout.id}`);
     } catch (err) {
       setError(err.message);
       setBusy(false);

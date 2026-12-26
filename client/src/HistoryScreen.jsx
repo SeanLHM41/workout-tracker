@@ -4,6 +4,7 @@ import { useApi } from './api';
 import { monthYear, plural } from './format';
 import { c } from './theme';
 import { Card, H1, Icon, LinkBox, Page, s, Status, T, useWide } from './ui';
+import LookBack from './LookBack';
 import WorkoutDetail from './WorkoutDetail';
 import WorkoutRow from './WorkoutRow';
 
@@ -40,6 +41,7 @@ export default function HistoryScreen({ id }) {
   return (
     <Page>
       <H1>History</H1>
+      {!wide && <LookBack on="/history" />}
       {!workouts && <Status error={error} onRetry={reload} />}
       {workouts?.length === 0 && <T color={c.muted}>No workouts yet. Start one from Today.</T>}
       {workouts?.length > 0 && (

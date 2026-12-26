@@ -52,10 +52,11 @@ export const typeRest = (text) => {
   return digits.length > 2 ? `${digits.slice(0, -2)}:${digits.slice(-2)}` : digits;
 };
 
-// '1:30' or '90' -> 90 seconds. Blank -> null. Anything else -> NaN.
+// '2' -> 2 minutes, '90' -> 90 seconds, '1:30' -> 90 seconds. Blank -> null. Anything else -> NaN.
 export const parseRest = (text) => {
   const t = text.trim();
   if (!t) return null;
+  if (/^\d$/.test(t)) return Number(t) * 60;
   const m = t.match(/^(?:(\d+):)?(\d+)$/);
   return m ? Number(m[1] ?? 0) * 60 + Number(m[2]) : NaN;
 };

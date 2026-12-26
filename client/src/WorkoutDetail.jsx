@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { clearActive } from './active';
 import { api, useApi } from './api';
 import { clock, dayDate, duration, groupByExercise, join, rest, topSet } from './format';
 import { drafts } from './handoff';
@@ -58,6 +59,7 @@ export default function WorkoutDetail({ id, onDeleted }) {
     try {
       await api(`/workouts/${id}`, { method: 'DELETE' });
       drafts.delete(String(id));
+      clearActive(id);
       onDeleted();
     } catch (err) {
       setProblem(err.message);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { clearActive, setActive } from '../../src/active';
 import { api } from '../../src/api';
 import ExerciseForm from '../../src/ExerciseForm';
 import ExercisePicker from '../../src/ExercisePicker';
@@ -154,8 +155,13 @@ function Elapsed({ since }) {
   return <T size={12} color={c.muted}>{Math.max(0, Math.floor((now - new Date(since)) / 60000))} min</T>;
 }
 
-export default function Log() {
+// Starts fresh for each workout, so sets never carry over when you jump from one to another
+export default function LogScreen() {
   const { id } = useLocalSearchParams();
+  return <Log key={id} id={id} />;
+}
+
+function Log({ id }) {
   const router = useRouter();
   const wide = useWide();
   const [started] = useState(() => takeHandOff(id)); // set only when you've just started this workout
@@ -164,6 +170,7 @@ export default function Log() {
   const [blocks, setBlocks] = useState([]);
   const [open, setOpen] = useState(null);
   const [note, setNote] = useState('');
+  const [renaming, setRenaming] = useState(null); // the new name while you type it
   const [error, setError] = useState(null);
   const [picking, setPicking] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -207,6 +214,8 @@ export default function Log() {
       const draft = drafts.get(id);
       const saved = groupByExercise(w.sets).map((g) => makeBlock(all.find((e) => e.id === g.id), g.sets, Boolean(w.finished_at)));
       const loaded = withDraft(saved, draft?.blocks, all);
+      if (w.finished_at) clearActive(id);
+      else setActive(w.id);
       setWorkout(w);
       setExercises(all);
       setBlocks(loaded);
@@ -218,7 +227,10 @@ export default function Log() {
         await saveNote(noteText, w.note);
         for (const b of loaded) for (const r of b.rows) if (isEdited(r)) await saveEdit(b, r);
       });
-    }).catch((err) => current && setError(err.message));
+    }).catch((err) => {
+      if (err.status === 404) clearActive(id);
+      if (current) setError(err.message);
+    });
     return () => { current = false; };
   }, [id, attempt, started]);
 
@@ -227,6 +239,23 @@ export default function Log() {
   }, [id, workout, blocks, open, note]);
 
   if (!workout) return <Page><Status error={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></Page>;
+
+  // Leaving the name box saves it. A blank name keeps the old one.
+  const rename = () => {
+    const before = workout.name;
+    const name = renaming.trim();
+    setRenaming(null);
+    if (!name || name === before) return;
+    setWorkout((w) => ({ ...w, name }));
+    attemptTo(async () => {
+      try {
+        await enqueue(() => api(`/workouts/${id}`, { method: 'PATCH', body: { name } }));
+      } catch (err) {
+        setWorkout((w) => ({ ...w, name: before }));
+        throw err;
+      }
+    });
+  };
 
   const tick = (block, row, i) => attemptTo(async () => {
     if (row.id != null) {
@@ -305,6 +334,7 @@ export default function Log() {
     });
     if (!ok) return setLeaving(false);
     drafts.delete(id);
+    clearActive(id);
     router.replace(`/history/${id}`);
   };
 
@@ -313,6 +343,7 @@ export default function Log() {
     setLeaving(true);
     if (!(await attemptTo(() => enqueue(() => api(`/workouts/${id}`, { method: 'DELETE' }))))) return setLeaving(false);
     drafts.delete(id);
+    clearActive(id);
     router.replace('/');
   };
 
@@ -348,7 +379,16 @@ export default function Log() {
       <View style={[s.between, wide && { alignItems: 'flex-end' }]}>
         <View style={{ flex: 1, gap: 2 }}>
           <T size={13} color={c.muted}>{dayDate(workout.workout_date)} · {workout.finished_at ? 'finished' : 'in progress'}</T>
-          <H1>{workout.name ?? 'Workout'}</H1>
+          {renaming === null ? (
+            <Pressable role="button" aria-label="Rename workout" onPress={() => setRenaming(workout.name ?? '')}
+              style={[s.row, { gap: 8, minHeight: 34, alignSelf: 'flex-start', maxWidth: '100%' }]}>
+              <View style={{ flexShrink: 1 }}><H1>{workout.name ?? 'Workout'}</H1></View>
+              <Icon name="edit" size={17} color={c.muted} />
+            </Pressable>
+          ) : (
+            <Input autoFocus selectTextOnFocus aria-label="Workout name" placeholder="Workout name" maxLength={50} returnKeyType="done"
+              value={renaming} onChangeText={setRenaming} onBlur={rename} style={{ fontFamily: font.d700, fontSize: 20, maxWidth: 420 }} />
+          )}
         </View>
         {wide ? <Button kind="outline" title={workout.finished_at ? 'Delete workout' : 'Discard'} disabled={leaving} onPress={discard} />
           : <IconButton icon="trash" label="Delete workout" disabled={leaving} onPress={discard} style={{ backgroundColor: c.raised }} />}

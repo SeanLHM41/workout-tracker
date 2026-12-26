@@ -1,20 +1,36 @@
 import { Pressable, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useActive } from './active';
 import { useAuth } from './auth';
 import { c, gradient, surface } from './theme';
 import { rest } from './format';
 import { useTimer } from './timer';
 import { Icon, LinkBox, s, T, useWide } from './ui';
 
-const TABS = [
-  { href: '/', label: 'Today', icon: 'dumbbell', match: (p) => p === '/' || p.startsWith('/log/') },
-  { href: '/progress', label: 'Progress', icon: 'chart', match: (p) => p.startsWith('/progress') },
-  { href: '/history', label: 'History', icon: 'clock', match: (p) => p.startsWith('/history') },
-];
+// Editing an older workout (/log/...) counts as History
+const isActive = (path, active) => path === '/workout' || (path.startsWith('/log/') && (active === undefined || path === `/log/${active}`));
 
-// The timer is for phones, next to you while you train
-const PHONE_TABS = [...TABS, { href: '/timer', label: 'Timer', icon: 'timer', match: (p) => p === '/timer' }];
+const TODAY = { href: '/', label: 'Today', icon: 'home', match: (p) => p === '/' };
+const WORKOUT = { href: '/workout', label: 'Workout', icon: 'dumbbell', match: isActive };
+const HISTORY = { href: '/history', label: 'History', icon: 'clock', match: (p, active) => p.startsWith('/history') || (p.startsWith('/log/') && !isActive(p, active)) };
+const PROGRESS = { href: '/progress', label: 'Progress', icon: 'chart', match: (p) => p === '/progress' };
+const TIMER = { href: '/timer', label: 'Timer', icon: 'timer', match: (p) => p === '/timer' };
+
+// On phones, Progress is inside History and the timer gets a tab
+const SIDEBAR = [TODAY, WORKOUT, HISTORY, PROGRESS];
+const PHONE = [TODAY, WORKOUT, { ...HISTORY, match: (p, active) => HISTORY.match(p, active) || PROGRESS.match(p) }, TIMER];
+
+// The tabs to show. Workout goes straight to the one you're doing, and lights up while there is one.
+const useTabs = (tabs, path) => {
+  const active = useActive();
+  return tabs.map((t) => ({
+    ...t,
+    href: t === WORKOUT && active ? `/log/${active}` : t.href,
+    on: t.match(path, active),
+    live: t === WORKOUT && Boolean(active),
+  }));
+};
 
 // Shows the time once it's started, so you can see it from any page
 function TimerLabel({ on }) {
@@ -60,42 +76,48 @@ export default function Shell({ children }) {
   );
 }
 
-const Sidebar = ({ path }) => (
-  <View style={{ width: 220, paddingVertical: 24, paddingHorizontal: 16, gap: 28, backgroundColor: c.side }}>
-    <View style={[s.row, { gap: 10, paddingHorizontal: 8 }]}>
-      <Logo /><T w="d600" size={16}>Workout log</T>
+const Sidebar = ({ path }) => {
+  const tabs = useTabs(SIDEBAR, path);
+  return (
+    <View style={{ width: 220, paddingVertical: 24, paddingHorizontal: 16, gap: 28, backgroundColor: c.side }}>
+      <View style={[s.row, { gap: 10, paddingHorizontal: 8 }]}>
+        <Logo /><T w="d600" size={16}>Workout log</T>
+      </View>
+      <View role="navigation" aria-label="Main" style={{ gap: 4 }}>
+        {tabs.map(({ on, live, ...t }) => {
+          const color = on ? c.onLime : live ? c.lime : c.muted;
+          return (
+            <LinkBox key={t.label} href={t.href} aria-current={on ? 'page' : undefined}
+              style={[s.row, { gap: 10, height: 42, paddingHorizontal: 12, borderRadius: 12 }, on && { backgroundColor: c.lime }]}>
+              <Icon name={t.icon} color={color} />
+              <T w={on ? 600 : 500} color={color}>{t.label}</T>
+            </LinkBox>
+          );
+        })}
+      </View>
+      <Account style={{ marginTop: 'auto', paddingHorizontal: 8 }} />
     </View>
-    <View role="navigation" aria-label="Main" style={{ gap: 4 }}>
-      {TABS.map((t) => {
-        const on = t.match(path);
+  );
+};
+
+const Tabs = ({ path, bottom }) => {
+  const tabs = useTabs(PHONE, path);
+  return (
+    <View role="navigation" aria-label="Main"
+      style={{ ...surface, flexDirection: 'row', gap: 4, marginTop: 6, marginHorizontal: 14, marginBottom: Math.max(12, bottom), padding: 4, borderRadius: 19 }}>
+      {tabs.map(({ on, live, ...t }) => {
+        const color = on ? c.onLime : live ? c.lime : c.muted;
         return (
-          <LinkBox key={t.href} href={t.href} aria-current={on ? 'page' : undefined}
-            style={[s.row, { gap: 10, height: 42, paddingHorizontal: 12, borderRadius: 12 }, on && { backgroundColor: c.lime }]}>
-            <Icon name={t.icon} color={on ? c.onLime : c.muted} />
-            <T w={on ? 600 : 500} color={on ? c.onLime : c.muted}>{t.label}</T>
+          <LinkBox key={t.label} href={t.href} aria-current={on ? 'page' : undefined}
+            style={{ flex: 1, alignItems: 'center' }}>
+            <View style={{ width: 62, height: 48, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 15, backgroundColor: on ? c.lime : 'transparent' }}>
+              <Icon name={t.icon} size={19} color={color} />
+              {t.href === '/timer' ? <TimerLabel on={on} />
+                : <T w={on ? 600 : 500} size={11} color={color}>{t.label}</T>}
+            </View>
           </LinkBox>
         );
       })}
     </View>
-    <Account style={{ marginTop: 'auto', paddingHorizontal: 8 }} />
-  </View>
-);
-
-const Tabs = ({ path, bottom }) => (
-  <View role="navigation" aria-label="Main"
-    style={{ ...surface, flexDirection: 'row', gap: 4, marginTop: 6, marginHorizontal: 14, marginBottom: Math.max(12, bottom), padding: 4, borderRadius: 19 }}>
-    {PHONE_TABS.map((t) => {
-      const on = t.match(path);
-      return (
-        <LinkBox key={t.href} href={t.href} aria-current={on ? 'page' : undefined}
-          style={{ flex: 1, alignItems: 'center' }}>
-          <View style={{ width: 62, height: 48, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 15, backgroundColor: on ? c.lime : 'transparent' }}>
-            <Icon name={t.icon} size={19} color={on ? c.onLime : c.muted} />
-            {t.href === '/timer' ? <TimerLabel on={on} />
-              : <T w={on ? 600 : 500} size={11} color={on ? c.onLime : c.muted}>{t.label}</T>}
-          </View>
-        </LinkBox>
-      );
-    })}
-  </View>
-);
+  );
+};
