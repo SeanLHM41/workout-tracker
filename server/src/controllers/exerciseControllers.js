@@ -51,7 +51,8 @@ export const getExercise = async (req,res) => {
 // Shared checks for adding OR editing an exercise.
 // Throws a 400 if anything is wrong, otherwise returns the cleaned values.
 const validateExercise = ({ name, category }) => {
-    const regex = /^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/;
+    // Words joined by a space, apostrophe, hyphen or " - ", with optional (brackets) after the first word
+    const regex = /^[A-Za-z]+(?:(?: - |[ '-])[A-Za-z]+| ?\([A-Za-z]+(?:(?: - |[ '-])[A-Za-z]+)*\))*$/;
 
     // Name: required, text, not blank, 50 characters max
     if (typeof name !== 'string' || name.trim() === '') {
@@ -69,7 +70,7 @@ const validateExercise = ({ name, category }) => {
     }
 
     if(!regex.test(trimmedName)){
-        const err = new Error('Exercise name can only contain letters, spaces, hyphens and apostrophes');
+        const err = new Error('Exercise name can only contain letters, spaces, hyphens, apostrophes and brackets, like Shoulder Press - Nautilus or Shoulder Press (Nautilus)');
         err.status = 400;
         throw err;
     }
