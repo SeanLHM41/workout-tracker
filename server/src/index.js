@@ -17,7 +17,8 @@ if (process.env.VERCEL) app.set('trust proxy', 1);
 
 // Only this address may call the API from a browser. Set CLIENT_ORIGIN when it goes live.
 const clientOrigin = (process.env.CLIENT_ORIGIN ?? 'http://localhost:8081').replace(/\/+$/, '');
-app.use(cors({ origin: clientOrigin }));
+// maxAge: browsers remember the permission for up to a day, instead of asking again before most requests
+app.use(cors({ origin: clientOrigin, maxAge: 86400 }));
 app.use(express.json());
 
 app.use('/auth', authRoutes);

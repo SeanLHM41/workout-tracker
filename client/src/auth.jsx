@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, setToken, setOnLoggedOut } from './api';
+import { api, preload, setToken, setOnLoggedOut } from './api';
 import { clearToken, loadToken, saveToken } from './tokenStore';
 
 const AuthContext = createContext(null);
@@ -21,6 +21,9 @@ export function AuthProvider({ children }) {
       const token = await loadToken();
       if (!token) return setState({ status: 'out', user: null, error: null });
       setToken(token);
+      // Today needs these, so get them while the login is being checked
+      preload('/workouts');
+      preload('/exercises/personal-bests');
       const user = await api('/auth/me');
       setState({ status: 'in', user, error: null });
     } catch (err) {
