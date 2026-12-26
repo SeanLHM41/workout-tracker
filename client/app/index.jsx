@@ -5,52 +5,46 @@ import { useApi } from '../src/api';
 import { dayDate, duration, groupByExercise, join, longDate, plural, thisWeek, today, topSet } from '../src/format';
 import { Account } from '../src/Shell';
 import StartDialog from '../src/StartDialog';
-import { accentFor, c } from '../src/theme';
-import { Button, Card, H1, H2, Icon, LinkBox, Page, s, Status, T, TextLink, useWide, Watermark } from '../src/ui';
+import { accentFor, c, categoryAccent, tint } from '../src/theme';
+import WorkoutRow from '../src/WorkoutRow';
+import { Banner, Button, Card, H1, H2, Icon, LinkBox, Page, s, Status, T, TextLink, Tile, useWide } from '../src/ui';
 
 // An unfinished workout counts as "in progress" for this long
 const RESUME_MS = 12 * 60 * 60 * 1000;
 
-function LastWorkout({ workout }) {
+function LastWorkout({ workout, style }) {
   const { data, error, reload } = useApi(`/workouts/${workout.id}`);
   return (
-    <>
-      <View style={{ gap: 2 }}>
-        <T w="d600" size={22} color={accentFor(workout.name)}>{workout.name ?? 'Workout'}</T>
-        <T size={14} color={c.muted}>{join(dayDate(workout.workout_date), duration(workout), plural(workout.set_count, 'set'))}</T>
+    <Card style={style}>
+      <View style={[s.row, { gap: 12 }]}>
+        <Tile accent={accentFor(workout.name)} />
+        <View style={{ flex: 1 }}>
+          <H2>{workout.name ?? 'Workout'}</H2>
+          <T size={12} color={c.muted}>{join(dayDate(workout.workout_date), duration(workout), plural(workout.set_count, 'set'))}</T>
+        </View>
+        <TextLink href={`/history/${workout.id}`}>View</TextLink>
       </View>
       {!data && <Status error={error} onRetry={reload} />}
-      {data && (
-        <View style={{ gap: 10 }}>
-          {groupByExercise(data.sets).map((g) => {
-            const top = topSet(g.sets);
-            return (
-              <View key={g.id} style={s.between}>
-                <T>{g.name}</T><T color={c.muted}>{g.sets.length} × {top.reps} · {Number(top.weight_kg)} kg</T>
-              </View>
-            );
-          })}
-        </View>
-      )}
-    </>
+      {data && groupByExercise(data.sets).map((g) => {
+        const top = topSet(g.sets);
+        return (
+          <View key={g.id} style={s.between}>
+            <T style={{ flexShrink: 1 }}>{g.name}</T><T color={c.muted}>{g.sets.length} × {top.reps} · {Number(top.weight_kg)} kg</T>
+          </View>
+        );
+      })}
+    </Card>
   );
 }
 
 // The big button at the top on phones
-const Hero = ({ title, note, icon, ...props }) => (
-  <Pressable role="button" aria-label={title} {...props}
-    style={({ pressed }) => ({ minHeight: 132, padding: 20, borderRadius: 24, overflow: 'hidden', justifyContent: 'flex-end', gap: 4,
-      backgroundColor: c.lime, opacity: props.disabled ? 0.6 : pressed ? 0.85 : 1 })}>
-    <Watermark />
-    <View style={s.between}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <T w="d700" size={26} color={c.onLime}>{title}</T>
-        <T size={14} w={500} color={c.onLime}>{note}</T>
+const Hero = ({ title, note, icon, accent = c.lime, ...props }) => (
+  <Pressable role="button" aria-label={title} {...props} style={({ pressed }) => ({ opacity: props.disabled ? 0.6 : pressed ? 0.85 : 1 })}>
+    <Banner accent={accent} title={title} note={note}>
+      <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: c.onLime, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={21} color={accent} stroke={2.4} />
       </View>
-      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.onLime, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={24} color={c.lime} stroke={2.4} />
-      </View>
-    </View>
+    </Banner>
   </Pressable>
 );
 
@@ -59,19 +53,19 @@ function Week({ workouts }) {
   const days = thisWeek();
   const count = workouts.filter((w) => days.includes(w.workout_date)).length;
   return (
-    <Card style={{ padding: 16 }}>
-      <View style={s.between}><H2 color={c.text}>This week</H2><T size={14} color={c.muted}>{plural(count, 'workout')}</T></View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Card>
+      <View style={s.between}><H2>This week</H2><T size={13} color={c.muted}>{plural(count, 'workout')}</T></View>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
         {days.map((day, i) => {
           const done = workouts.find((w) => w.workout_date === day);
           const isToday = day === today();
           return (
-            <View key={day} aria-label={`${dayDate(day)}${done ? ', trained' : ''}`} style={{ alignItems: 'center', gap: 6 }}>
-              <T size={12} w={isToday ? 600 : 400} color={isToday ? c.text : c.muted}>{'MTWTFSS'[i]}</T>
-              <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5,
-                borderColor: done ? accentFor(done.name) : isToday ? c.lime : c.border, backgroundColor: done ? accentFor(done.name) : 'transparent' }}>
-                {done ? <Icon name="check" size={16} color={c.onLime} stroke={3} />
-                  : <T size={13} color={isToday ? c.text : c.faint}>{Number(day.slice(8))}</T>}
+            <View key={day} aria-label={`${dayDate(day)}${done ? ', trained' : ''}`}
+              style={{ flex: 1, alignItems: 'center', gap: 5, paddingTop: 7, paddingBottom: 5, borderRadius: 12, backgroundColor: isToday ? c.raised : 'transparent' }}>
+              <T size={11} w={isToday ? 600 : 400} color={isToday ? c.text : c.muted}>{'MTWTFSS'[i]}</T>
+              <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? accentFor(done.name) : 'transparent' }}>
+                {done ? <Icon name="check" size={14} color={c.onLime} stroke={3} />
+                  : <T size={13} w={isToday ? 600 : 500} color={isToday ? c.text : c.muted}>{Number(day.slice(8))}</T>}
               </View>
             </View>
           );
@@ -92,18 +86,18 @@ export default function Today() {
   const past = workouts.data?.filter((w) => w !== active) ?? [];
   const resume = () => router.push(`/log/${active.id}`);
   const hero = active
-    ? <Hero icon="right" title={`Resume ${active.name ?? 'workout'}`} note={`${plural(active.set_count, 'set')} done so far`} onPress={resume} />
+    ? <Hero icon="right" accent={accentFor(active.name)} title={`Resume ${active.name ?? 'workout'}`} note={`${plural(active.set_count, 'set')} done so far`} onPress={resume} />
     : <Hero icon="plus" title="Start workout" disabled={!workouts.data} onPress={() => setStarting(true)}
         note={past[0] ? `Last time: ${join(past[0].name ?? 'Workout', dayDate(past[0].workout_date))}` : 'Log your first one'} />;
   const action = active
-    ? <Button height={48} title={`Resume ${active.name ?? 'workout'}`} onPress={resume} />
-    : <Button height={48} icon="plus" title="Start workout" disabled={!workouts.data} onPress={() => setStarting(true)} />;
+    ? <Button title={`Resume ${active.name ?? 'workout'}`} onPress={resume} />
+    : <Button icon="plus" title="Start workout" disabled={!workouts.data} onPress={() => setStarting(true)} />;
 
   return (
-    <Page gap={wide ? 28 : 24}>
-      <View style={wide ? [s.between, { alignItems: 'flex-end' }] : { gap: 24 }}>
-        <View style={{ gap: 4 }}>
-          <T size={14} color={c.muted}>{longDate(new Date())}</T>
+    <Page gap={wide ? 18 : 12} accent={active ? accentFor(active.name) : c.lime}>
+      <View style={wide ? [s.between, { alignItems: 'flex-end' }] : { gap: 12 }}>
+        <View style={{ gap: 3 }}>
+          <T size={13} color={c.muted}>{longDate(new Date())}</T>
           <H1>Ready to train?</H1>
         </View>
         {wide ? action : hero}
@@ -114,45 +108,34 @@ export default function Today() {
       {workouts.data && past.length === 0 && <T color={c.muted}>Your finished workouts will show up here.</T>}
 
       {past.length > 0 && (
-        <View style={{ flexDirection: wide ? 'row' : 'column', gap: 20 }}>
-          <Card style={wide && { flex: 1 }}>
-            <View style={s.between}><H2>Last workout</H2><TextLink href={`/history/${past[0].id}`}>View workout</TextLink></View>
-            <LastWorkout workout={past[0]} />
-          </Card>
+        <View style={wide ? { flexDirection: 'row', gap: 18, alignItems: 'flex-start' } : { gap: 12 }}>
+          <LastWorkout workout={past[0]} style={wide && { flex: 1 }} />
           <Card style={wide && { flex: 1 }}>
             <View style={s.between}><H2>Personal bests</H2><TextLink href="/progress">See progress</TextLink></View>
             {!bests.data && <Status error={bests.error} onRetry={bests.reload} />}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-              {bests.data?.slice(0, 4).map((b) => (
-                <LinkBox key={b.exercise_id} href={`/progress?exercise=${b.exercise_id}`}
-                  style={{ flexGrow: 1, flexBasis: '45%', gap: 2, padding: 14, borderRadius: 12, backgroundColor: c.raised }}>
-                  <T size={13} color={c.muted}>{b.name}</T>
-                  <T w="d700" size={22}>{b.weight_kg} kg</T>
-                  <T size={13} color={c.lime}>× {plural(b.reps, 'rep')}</T>
-                </LinkBox>
-              ))}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {bests.data?.slice(0, 4).map((b) => {
+                const accent = categoryAccent(b.category);
+                return (
+                  <LinkBox key={b.exercise_id} href={`/progress?exercise=${b.exercise_id}`} style={[tint(accent), { flexGrow: 1, flexBasis: '45%' }]}>
+                    <T size={12} color={c.muted}>{b.name}</T>
+                    <T w="d700" size={20}>{b.weight_kg} <T w="d700" size={12} color={c.muted}>kg</T></T>
+                    <T size={12} color={accent}>× {plural(b.reps, 'rep')}</T>
+                  </LinkBox>
+                );
+              })}
             </View>
           </Card>
         </View>
       )}
 
       {wide && past.length > 0 && (
-        <View style={{ gap: 12 }}>
-          <H2>Recent workouts</H2>
-          <Card style={{ padding: 0, gap: 0 }}>
-            {past.slice(0, 5).map((w, i) => (
-              <LinkBox key={w.id} href={`/history/${w.id}`}
-                style={[s.row, { gap: 20, paddingVertical: 14, paddingHorizontal: 20, borderTopWidth: i ? 1 : 0, borderColor: c.border }]}>
-                <T color={c.muted} style={{ width: 90 }}>{dayDate(w.workout_date)}</T>
-                <T w={600} numberOfLines={1} style={{ width: 120 }}>{w.name ?? 'Workout'}</T>
-                <T color={c.muted} numberOfLines={1} style={{ flex: 1 }}>{w.exercise_names.join(', ')}</T>
-                <T color={c.muted}>{join(plural(w.set_count, 'set'), duration(w))}</T>
-              </LinkBox>
-            ))}
-          </Card>
+        <View style={{ gap: 8 }}>
+          <H2 style={{ paddingVertical: 4 }}>Recent workouts</H2>
+          {past.slice(0, 5).map((w) => <WorkoutRow key={w.id} w={w} />)}
         </View>
       )}
-      {!wide && <Account />}
+      {!wide && <Account style={{ paddingHorizontal: 4 }} />}
       {starting && <StartDialog onClose={() => setStarting(false)} />}
     </Page>
   );

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { api } from './api';
 import { today } from './format';
 import { handOff } from './handoff';
-import { Button, Dialog, ErrorText, Input, T } from './ui';
+import { accentFor, surface } from './theme';
+import { Button, Dialog, ErrorText, Icon, Input, T, Tile } from './ui';
 
 export default function StartDialog({ onClose }) {
   const router = useRouter();
@@ -36,14 +37,17 @@ export default function StartDialog({ onClose }) {
     <Dialog title="Start workout" onClose={onClose}>
       <View style={{ gap: 10 }}>
         {['Push day', 'Pull day', 'Leg day'].map((n) => (
-          <Button key={n} kind="soft" height={52} title={n} disabled={busy} onPress={() => start(n)} />
+          <Pressable key={n} role="button" disabled={busy} onPress={() => start(n)}
+            style={({ pressed }) => [surface, { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 11, borderRadius: 16, opacity: busy ? 0.5 : pressed ? 0.8 : 1 }]}>
+            <Tile accent={accentFor(n)} /><T w="d600" size={16} style={{ flex: 1 }}>{n}</T><Icon name="right" size={18} color={accentFor(n)} />
+          </Pressable>
         ))}
       </View>
-      <T size={14} w={500}>Or name it yourself</T>
+      <T size={13} w={500}>Or name it yourself</T>
       <Input aria-label="Workout name" placeholder="Upper body" maxLength={50} value={name}
         onChangeText={setName} onSubmitEditing={() => name.trim() && !busy && start(name)} />
       <ErrorText>{error}</ErrorText>
-      <Button height={52} title="Start" disabled={busy || !name.trim()} onPress={() => start(name)} />
+      <Button title="Start" disabled={busy || !name.trim()} onPress={() => start(name)} />
     </Dialog>
   );
 }

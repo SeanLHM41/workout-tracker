@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { api } from './api';
-import { c } from './theme';
+import { c, categoryAccent } from './theme';
 import { Button, confirm, Dialog, ErrorText, Input, s, T } from './ui';
 
 export const CATEGORIES = ['Push', 'Pull', 'Legs', 'Core'];
@@ -10,9 +10,8 @@ export const Chips = ({ options, value, onChange }) => (
   <View style={[s.row, { gap: 8, flexWrap: 'wrap' }]}>
     {options.map((o) => (
       <Pressable key={o} role="button" aria-pressed={value === o} onPress={() => onChange(o)}
-        style={{ height: 36, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 18, borderWidth: 1,
-          borderColor: value === o ? c.lime : c.border, backgroundColor: value === o ? c.lime : c.card }}>
-        <T size={14} w={value === o ? 600 : 500} color={value === o ? c.onLime : c.text}>{o}</T>
+        style={{ height: 34, paddingHorizontal: 13, justifyContent: 'center', borderRadius: 17, backgroundColor: value === o ? c.lime : c.raised }}>
+        <T size={13} w={value === o ? 600 : 500} color={value === o ? c.onLime : c.text}>{o}</T>
       </Pressable>
     ))}
   </View>
@@ -52,12 +51,12 @@ export default function ExerciseForm({ exercise, startName = '', onSaved, onDele
   };
 
   return (
-    <Dialog title={exercise ? 'Edit exercise' : 'New exercise'} onClose={onClose}>
+    <Dialog title={exercise ? 'Edit exercise' : 'New exercise'} accent={categoryAccent(category)} onClose={onClose}>
       <Input autoFocus={!exercise} aria-label="Exercise name" placeholder="Exercise name" maxLength={50} value={name} onChangeText={setName} />
       <Chips options={CATEGORIES} value={category} onChange={setCategory} />
       <ErrorText>{error}</ErrorText>
-      <Button height={52} title={exercise ? 'Save changes' : 'Create and add'} disabled={busy || !name.trim()} onPress={save} />
-      {exercise && <Button kind="outline" height={48} icon="trash" title="Delete exercise" disabled={busy} onPress={remove} />}
+      <Button title={exercise ? 'Save changes' : 'Create and add'} disabled={busy || !name.trim()} onPress={save} />
+      {exercise && <Button kind="softDanger" icon="trash" title="Delete exercise" disabled={busy} onPress={remove} />}
     </Dialog>
   );
 }

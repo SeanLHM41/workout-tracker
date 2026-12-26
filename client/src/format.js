@@ -28,7 +28,7 @@ export const shortDate = (text) => {
 export const dayDate = (text) => `${dayName(text)} ${shortDate(text)}`; // Thu 26 Nov
 export const monthYear = (text) => {
   const d = toDate(text);
-  return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`.toUpperCase();
+  return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 };
 
 export const clock = (iso) => {

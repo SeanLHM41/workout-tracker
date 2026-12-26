@@ -2,38 +2,38 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { api, useApi } from './api';
-import { clock, dayDate, duration, groupByExercise, join, plural, rest, topSet } from './format';
+import { clock, dayDate, duration, groupByExercise, join, rest, topSet } from './format';
 import { drafts } from './handoff';
-import { accentFor, c } from './theme';
-import { Button, Card, confirm, ErrorText, Icon, IconButton, s, Status, T, TextLink, useWide, Watermark } from './ui';
+import { accentFor, c, mix } from './theme';
+import { Banner, Button, Card, confirm, ErrorText, H2, Icon, IconButton, s, Status, T, TextLink, useWide } from './ui';
 
-const Stat = ({ label, value }) => (
-  <View style={{ flex: 1, gap: 2, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.card }}>
-    <T w="d700" size={20} numberOfLines={1}>{value}</T>
+const Stat = ({ label, value, first }) => (
+  <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4, borderLeftWidth: first ? 0 : 1, borderColor: c.border }}>
+    <T w="d700" size={17} numberOfLines={1}>{value}</T>
     <T size={12} color={c.muted}>{label}</T>
   </View>
 );
 
 function SetLine({ set, position, top, accent }) {
   return (
-    <View style={{ gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: c.raised }}>
+    <View style={{ gap: 4, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 11, backgroundColor: top ? mix(accent, c.raised, 0.14) : c.raised }}>
       <View style={[s.row, { gap: 8 }]}>
-        <T w="d700" size={15} color={top ? accent : c.faint} style={{ width: 16, textAlign: 'center' }}>{position}</T>
+        <T w="d700" size={13} color={top ? accent : c.muted} style={{ width: 16, textAlign: 'center' }}>{position}</T>
         <T style={{ flex: 1 }} color={c.muted}>
-          <T w="d600" size={18}>{Number(set.weight_kg)}</T> kg × <T w="d600" size={18}>{set.reps}</T>
+          <T w="d600" size={15}>{Number(set.weight_kg)}</T> kg × <T w="d600" size={15}>{set.reps}</T>
         </T>
         {top && (
-          <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: accent }}>
-            <T size={11} w={600} color={c.onLime}>TOP</T>
+          <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 9, backgroundColor: accent }}>
+            <T size={10} w={600} color={c.onLime}>TOP</T>
           </View>
         )}
         {set.rest_seconds != null && (
           <View aria-label={`Rest ${rest(set.rest_seconds)}`} style={[s.row, { gap: 5 }]}>
-            <Icon name="clock" size={14} color={c.muted} /><T size={13} color={c.muted}>{rest(set.rest_seconds)}</T>
+            <Icon name="clock" size={13} color={c.muted} /><T size={12} color={c.muted}>{rest(set.rest_seconds)}</T>
           </View>
         )}
       </View>
-      {set.comment && <T size={14} color={c.muted} style={{ paddingLeft: 24 }}>{set.comment}</T>}
+      {set.comment && <T size={13} color={c.muted} style={{ paddingLeft: 24 }}>{set.comment}</T>}
     </View>
   );
 }
@@ -66,26 +66,22 @@ export default function WorkoutDetail({ id, onDeleted }) {
   };
 
   return (
-    <View style={{ gap: 12 }}>
-      <View style={{ minHeight: 120, padding: 20, gap: 4, borderRadius: 24, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: accent }}>
-        <Watermark />
-        <T size={14} w={500} color={c.onLime}>{join(dayDate(workout.workout_date), clock(workout.started_at))}</T>
-        <T role="heading" aria-level={wide ? 2 : 1} w="d700" size={30} color={c.onLime}>{name}</T>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Stat label="Time" value={duration(workout) ?? 'Ongoing'} />
+    <View style={{ gap: 10 }}>
+      <Banner accent={accent} title={name} level={wide ? 2 : 1} note={join(dayDate(workout.workout_date), clock(workout.started_at))} />
+      <Card style={{ flexDirection: 'row', gap: 0, paddingVertical: 10, paddingHorizontal: 0 }}>
+        <Stat first label="Time" value={duration(workout) ?? 'Ongoing'} />
         <Stat label={workout.sets.length === 1 ? 'Set' : 'Sets'} value={workout.sets.length} />
         <Stat label="kg lifted" value={Math.round(volume).toLocaleString()} />
-      </View>
+      </Card>
       <View style={[s.row, { gap: 10 }]}>
-        <Button kind={workout.finished_at ? 'soft' : 'primary'} height={48} icon={workout.finished_at ? 'edit' : 'right'} style={{ flex: 1 }}
+        <Button kind={workout.finished_at ? 'soft' : 'primary'} icon={workout.finished_at ? 'edit' : 'right'} style={{ flex: 1 }}
           title={workout.finished_at ? 'Edit workout' : 'Continue workout'} disabled={busy} onPress={() => router.push(`/log/${id}`)} />
         <IconButton icon="trash" label="Delete workout" color={c.error} disabled={busy} onPress={remove}
-          style={{ width: 48, height: 48, backgroundColor: c.raised }} />
+          style={{ backgroundColor: c.raised }} />
       </View>
       <ErrorText>{problem}</ErrorText>
       {workout.note && (
-        <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.card }}>
+        <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 2, paddingHorizontal: 6 }}>
           <Icon name="note" size={18} color={accent} /><T style={{ flex: 1 }}>{workout.note}</T>
         </View>
       )}
@@ -95,13 +91,10 @@ export default function WorkoutDetail({ id, onDeleted }) {
         // Only worth pointing out when the sets weren't all the same
         const varied = g.sets.some((set) => Number(set.weight_kg) !== Number(top.weight_kg) || set.reps !== top.reps);
         return (
-          <Card key={g.id} style={{ padding: 14, gap: 8, borderRadius: 20 }}>
+          <Card key={g.id} style={{ gap: 7 }}>
             <View style={[s.between, { paddingHorizontal: 4, paddingBottom: 4 }]}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <T role="heading" aria-level={wide ? 3 : 2} w="d600" size={19}>{g.name}</T>
-                <T size={13} color={c.muted}>{plural(g.sets.length, 'set')}</T>
-              </View>
-              <TextLink href={`/progress?exercise=${g.id}`}>Progress ›</TextLink>
+              <H2 aria-level={wide ? 3 : 2} style={{ flex: 1 }}>{g.name}</H2>
+              <TextLink href={`/progress?exercise=${g.id}`}>Progress</TextLink>
             </View>
             {g.sets.map((set, i) => <SetLine key={set.id} set={set} position={i + 1} top={varied && set === top} accent={accent} />)}
           </Card>

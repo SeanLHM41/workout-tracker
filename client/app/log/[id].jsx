@@ -6,8 +6,8 @@ import ExerciseForm from '../../src/ExerciseForm';
 import ExercisePicker from '../../src/ExercisePicker';
 import { dayDate, groupByExercise, parseRest, plural, rest, setsText, topSet, typeRest } from '../../src/format';
 import { drafts, takeHandOff } from '../../src/handoff';
-import { c } from '../../src/theme';
-import { Button, Card, confirm, ErrorText, Icon, IconButton, Input, Page, s, Status, T, useWide } from '../../src/ui';
+import { accentFor, c, font, surface } from '../../src/theme';
+import { Button, Card, confirm, ErrorText, H1, H2, Icon, IconButton, Input, Page, Ring, s, Status, T, useWide } from '../../src/ui';
 
 // A row is one set. It has an id once it's ticked, which means it's saved in the database.
 const blankRow = (n) => ({ n, id: null, kg: '', reps: '', rest: '', comment: '', saved: null, busy: false });
@@ -103,29 +103,29 @@ function SetRow({ row, position, hint, wide, onChange, onBlur, onTick, onDelete 
     <Input value={row[key]} editable={!row.busy} placeholder={placeholder} aria-label={`Set ${position} ${label}`}
       selectTextOnFocus inputMode={key === 'kg' ? 'decimal' : 'numeric'}
       onChangeText={(text) => onChange({ [key]: key === 'rest' ? typeRest(text) : text })} onBlur={key === 'rest' ? leaveRest : onBlur}
-      style={[{ height: wide ? 40 : 48, borderRadius: 10, paddingHorizontal: 2, textAlign: 'center', fontFamily: 'Inter_600SemiBold' },
-        done && { backgroundColor: c.bg, borderColor: c.limeLine }, flex]} />
+      style={[{ height: 40, borderRadius: 10, paddingHorizontal: 2, textAlign: 'center', fontFamily: font.d600 },
+        done && { backgroundColor: c.bg }, flex]} />
   );
   const comment = (
     <Input value={row.comment} editable={!row.busy} placeholder="Add a comment…" aria-label={`Set ${position} comment`} maxLength={200}
       onChangeText={(text) => onChange({ comment: text })} onBlur={onBlur}
-      style={[{ flex: 1, height: 40, borderRadius: 10, paddingHorizontal: 12, backgroundColor: 'transparent' },
-        wide ? { fontSize: 14 } : { borderColor: 'transparent', paddingHorizontal: 4 }]} />
+      style={[{ flex: 1, height: 36, borderRadius: 10, paddingHorizontal: 4, backgroundColor: 'transparent' }, wide && { height: 40, paddingHorizontal: 10, fontSize: 14 }]} />
   );
-  const remove = <IconButton icon="trash" label={`Delete set ${position}`} disabled={row.busy} onPress={onDelete} style={{ height: 40 }} />;
+  const remove = <IconButton icon="trash" label={`Delete set ${position}`} disabled={row.busy} onPress={onDelete} style={{ height: 36 }} />;
   const size = (w) => (wide ? { width: w } : { flex: 1 });
   return (
-    <View style={!wide && { gap: 2, padding: 8, paddingBottom: 2, borderRadius: 14, borderWidth: 1, borderColor: done ? c.limeLine : c.border, backgroundColor: done ? c.limeSoft : 'transparent' }}>
+    <View style={[{ marginHorizontal: -6, padding: 6, borderRadius: 14, backgroundColor: done ? c.limeSoft : 'transparent' }, !wide && { paddingBottom: 0 }]}>
       <View style={[s.row, { gap: wide ? 10 : 6 }]}>
-        <T w="d700" size={wide ? 15 : 18} color={done ? c.lime : c.muted} style={{ width: wide ? 30 : 20, textAlign: wide ? 'left' : 'center' }}>{position}</T>
+        <T w="d700" size={14} color={done ? c.lime : c.muted} style={{ width: 16, textAlign: 'center' }}>{position}</T>
         {box('kg', 'weight in kg', hint.kg, size(84))}
         {box('reps', 'reps', hint.reps, size(72))}
         {box('rest', 'rest time', 'm:ss', size(80))}
         {wide && comment}
         <Pressable role="checkbox" aria-checked={done} aria-label={`Set ${position} done`} disabled={row.busy} onPress={onTick}
-          style={{ width: 44, height: wide ? 40 : 48, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', opacity: row.busy ? 0.5 : 1,
-            borderColor: done ? c.lime : c.border, backgroundColor: done ? c.lime : c.raised }}>
-          <Icon name="check" color={done ? c.onLime : c.faint} stroke={2.6} />
+          style={{ width: 44, height: 40, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', opacity: row.busy ? 0.5 : 1,
+            borderColor: done ? c.lime : c.strong, backgroundColor: done ? c.lime : c.raised,
+            boxShadow: done ? '0px 0px 16px -4px rgba(212,242,90,0.9)' : undefined }}>
+          <Icon name="check" size={18} color={done ? c.onLime : c.faint} stroke={2.6} />
         </Pressable>
         {wide && remove}
       </View>
@@ -135,10 +135,10 @@ function SetRow({ row, position, hint, wide, onChange, onBlur, onTick, onDelete 
 }
 
 const Head = ({ wide }) => (
-  <View style={[s.row, { gap: wide ? 10 : 6 }, !wide && { paddingHorizontal: 9, marginBottom: -4 }]}>
-    {[[wide ? 'SET' : '', wide ? 30 : 20], ['KG', wide && 84], ['REPS', wide && 72], ['REST', wide && 80], [wide ? 'COMMENT' : null], ['', 44], [wide ? '' : null, 44]].map(([label, w], i) =>
+  <View style={[s.row, { gap: wide ? 10 : 6 }, { marginBottom: -4 }]}>
+    {[['', 16], ['kg', wide && 84], ['reps', wide && 72], ['rest', wide && 80], [wide ? 'comment' : null], ['', 44], [wide ? '' : null, 44]].map(([label, w], i) =>
       label === null ? null : (
-        <T key={i} size={12} w={600} color={c.muted}
+        <T key={i} size={12} color={c.muted}
           style={[w ? { width: w } : { flex: 1 }, i > 0 && i < 4 && { textAlign: 'center' }]}>{label}</T>
       ))}
   </View>
@@ -151,7 +151,7 @@ function Elapsed({ since }) {
     const timer = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(timer);
   }, []);
-  return <T size={13} color={c.muted}>{Math.max(0, Math.floor((now - new Date(since)) / 60000))} min</T>;
+  return <T size={12} color={c.muted}>{Math.max(0, Math.floor((now - new Date(since)) / 60000))} min</T>;
 }
 
 export default function Log() {
@@ -323,61 +323,57 @@ export default function Log() {
 
   const noteBox = wide ? (
     <Card style={{ gap: 10 }}>
-      <T w={600}>Session note</T>
+      <H2>Session note</H2>
       <Input multiline aria-label="Session note" placeholder="How did today feel?" maxLength={500} value={note} onChangeText={setNote}
         onBlur={() => attemptTo(saveNote)} style={{ height: 96, paddingVertical: 12, fontSize: 15, textAlignVertical: 'top' }} />
     </Card>
   ) : (
     <Input aria-label="Session note" placeholder="Add a note for this session" maxLength={500} value={note} onChangeText={setNote}
-      onBlur={() => attemptTo(saveNote)} style={{ backgroundColor: c.card }} />
+      onBlur={() => attemptTo(saveNote)} />
   );
 
   // Phones: progress and Finish stay within reach of your thumb
   const footer = !wide && (
-    <View style={{ borderTopWidth: 1, borderColor: c.border, backgroundColor: c.side }}>
-      <View style={{ height: 3, backgroundColor: c.raised }}>
-        <View style={{ height: 3, width: `${allRows.length ? (doneCount / allRows.length) * 100 : 0}%`, backgroundColor: c.lime }} />
+    <View style={[surface, s.between, { marginHorizontal: 14, paddingVertical: 6, paddingRight: 6, paddingLeft: 14, borderRadius: 17 }]}>
+      <View>
+        <H2>{doneCount} of {plural(allRows.length, 'set')}</H2>
+        {!workout.finished_at && <Elapsed since={workout.started_at} />}
       </View>
-      <View style={[s.between, { paddingVertical: 8, paddingHorizontal: 20 }]}>
-        <View style={{ gap: 2 }}>
-          <T w="d600" size={17}>{doneCount} of {plural(allRows.length, 'set')}</T>
-          {!workout.finished_at && <Elapsed since={workout.started_at} />}
-        </View>
-        <Button title={finishTitle} disabled={leaving} onPress={finish} style={{ minWidth: 140 }} />
-      </View>
+      <Button title={finishTitle} height={40} disabled={leaving} onPress={finish} style={{ minWidth: 100 }} />
     </View>
   );
 
   return (
-    <Page gap={wide ? 24 : 12} footer={footer}>
+    <Page gap={wide ? 18 : 10} footer={footer} accent={accentFor(workout.name)}>
       <View style={[s.between, wide && { alignItems: 'flex-end' }]}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <T size={14} color={c.muted}>{dayDate(workout.workout_date)} · {workout.finished_at ? 'finished' : 'in progress'}</T>
-          <T role="heading" aria-level={1} w="d700" size={wide ? 34 : 28}>{workout.name ?? 'Workout'}</T>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T size={13} color={c.muted}>{dayDate(workout.workout_date)} · {workout.finished_at ? 'finished' : 'in progress'}</T>
+          <H1>{workout.name ?? 'Workout'}</H1>
         </View>
         {wide ? <Button kind="outline" title={workout.finished_at ? 'Delete workout' : 'Discard'} disabled={leaving} onPress={discard} />
-          : <IconButton icon="trash" label="Delete workout" disabled={leaving} onPress={discard} style={{ backgroundColor: c.card }} />}
+          : <IconButton icon="trash" label="Delete workout" disabled={leaving} onPress={discard} style={{ backgroundColor: c.raised }} />}
         {wide && <Button title={finishTitle} disabled={leaving} onPress={finish} />}
       </View>
       <ErrorText>{error}</ErrorText>
 
-      <View style={wide ? { flexDirection: 'row', gap: 20, alignItems: 'flex-start' } : { gap: 12 }}>
+      <View style={wide ? { flexDirection: 'row', gap: 20, alignItems: 'flex-start' } : { gap: 10 }}>
         {!wide && noteBox}
-        <View style={[{ gap: wide ? 16 : 12 }, wide && { flex: 1, minWidth: 0 }]}>
+        <View style={[{ gap: 10 }, wide && { flex: 1, minWidth: 0 }]}>
           {blocks.map((b) => {
             const isOpen = b.id === open;
             const last = b.last.length > 0;
             const own = exercises.find((e) => e.id === b.id && e.is_custom);
             return (
-              <Card key={b.id} style={{ padding: wide ? 20 : 14, gap: 12 }}>
+              <Card key={b.id} style={{ gap: 8 }}>
                 <View style={s.row}>
                   <Pressable role="button" aria-expanded={isOpen} onPress={() => setOpen(isOpen ? null : b.id)} style={[s.between, { flex: 1, minWidth: 0 }]}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <T role="heading" aria-level={2} w="d600" size={wide ? 20 : 18} color={isOpen ? c.lime : c.text}>{b.name}</T>
-                      <T size={13} color={c.muted}>
+                    <Ring done={b.rows.filter((r) => r.id != null).length} total={b.rows.length} />
+                    <View style={{ flex: 1 }}>
+                      <H2 color={isOpen ? c.lime : c.text}>{b.name}</H2>
+                      <T size={12} color={c.muted}>
                         {isOpen
                           ? last ? `Last time: ${setsText(b.last)}` : 'First time doing this one'
-                          : count(b) + (last ? ` · last time ${setsText([topSet(b.last)])}` : '')}
+                          : last ? `Last time ${setsText([topSet(b.last)])}` : 'First time doing this one'}
                       </T>
                     </View>
                     <Icon name={isOpen ? 'up' : 'down'} color={c.muted} />
@@ -393,20 +389,20 @@ export default function Log() {
                         onBlur={() => r.id != null && attemptTo(() => saveEdit(b, r))}
                         onTick={() => tick(b, r, i)} onDelete={() => removeSet(b, r, i)} />
                     ))}
-                    <Button kind="soft" height={wide ? 40 : 46} title="+ Add set" style={wide && { alignSelf: 'flex-start' }} onPress={() => addSet(b)} />
+                    <Button kind="soft" height={38} title="+ Add set" style={wide && { alignSelf: 'flex-start' }} onPress={() => addSet(b)} />
                   </>
                 )}
               </Card>
             );
           })}
-          <Button kind="dashed" height={52} icon="plus" title="Add exercise" onPress={() => setPicking(true)} />
+          <Button kind="add" icon="plus" title="Add exercise" onPress={() => setPicking(true)} />
         </View>
         {wide && (
           <View style={{ width: 280, gap: 16 }}>
             {noteBox}
             {blocks.length > 0 && (
               <Card style={{ gap: 12 }}>
-                <T w={600}>This workout</T>
+                <H2>This workout</H2>
                 {blocks.map((b) => (
                   <View key={b.id} style={s.between}>
                     <T size={14} style={{ flex: 1 }}>{b.name}</T>

@@ -32,10 +32,10 @@ export const getAllExercises = async (userId, excludeWorkoutId = null) => {
 // Heaviest set per exercise (most reps breaks a tie), most recently trained first
 export const getPersonalBests = async (userId) => {
     const results = await pool.query(
-        `SELECT exercise_id, name, weight_kg, reps, workout_date
+        `SELECT exercise_id, name, category, weight_kg, reps, workout_date
          FROM (
             SELECT DISTINCT ON (s.exercise_id)
-                s.exercise_id, e.name, s.weight_kg::float AS weight_kg, s.reps, w.workout_date,
+                s.exercise_id, e.name, e.category, s.weight_kg::float AS weight_kg, s.reps, w.workout_date,
                 MAX(w.workout_date) OVER (PARTITION BY s.exercise_id) AS last_date
             FROM sets s
             JOIN workouts w ON w.id = s.workout_id

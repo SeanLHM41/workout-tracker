@@ -4,13 +4,13 @@ import { useApi } from './api';
 import { useAuth } from './auth';
 import { Logo } from './Shell';
 import { c } from './theme';
-import { Button, Card, ErrorText, Input, s, T } from './ui';
+import { Button, Card, ErrorText, glow, Input, s, T } from './ui';
 
 const Field = ({ label, hint, children }) => (
-  <View style={{ gap: 8 }}>
-    <T size={14} w={500}>{label}</T>
+  <View style={{ gap: 6 }}>
+    <T size={13} w={500}>{label}</T>
     {children}
-    {hint && <T size={13} color={c.muted}>{hint}</T>}
+    {hint && <T size={12} color={c.muted}>{hint}</T>}
   </View>
 );
 
@@ -54,51 +54,53 @@ export default function Login() {
   const title = joining ? 'Create account' : 'Log in';
   const autoComplete = joining ? 'new-password' : 'current-password';
   return (
-    <ScrollView keyboardShouldPersistTaps="handled"
+    <ScrollView keyboardShouldPersistTaps="handled" style={glow(c.lime)}
       contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <Card style={{ width: '100%', maxWidth: 420, gap: 24, paddingVertical: 36, paddingHorizontal: 28, borderRadius: 20 }}>
+      <View style={{ width: '100%', maxWidth: 380, gap: 20 }}>
         <View style={{ alignItems: 'center', gap: 14 }}>
-          <Logo size={56} />
+          <View style={{ borderRadius: 18, boxShadow: '0px 12px 32px -10px rgba(212,242,90,0.8)' }}><Logo size={56} /></View>
           <View style={{ alignItems: 'center', gap: 6 }}>
-            <T role="heading" aria-level={1} w="d700" size={28}>{joining ? 'Create account' : 'Welcome back'}</T>
+            <T role="heading" aria-level={1} w="d700" size={24}>{joining ? 'Create account' : 'Welcome back'}</T>
             <T color={c.muted}>{joining ? 'Start tracking your sets.' : 'Log in to track your sets.'}</T>
           </View>
         </View>
-        <Field label="Username" hint={joining && '3 to 30 letters, numbers, dots, dashes or underscores'}>
-          <Input aria-label="Username" autoCapitalize="none" autoCorrect={false} autoComplete="username" maxLength={joining ? 30 : undefined}
-            placeholder={joining ? 'Choose a username' : 'Enter your username'} value={username} onChangeText={setUsername} onSubmitEditing={submit} />
-        </Field>
-        <Field label="Password" hint={joining && 'At least 8 characters'}>
-          <View style={{ justifyContent: 'center' }}>
-            <Input aria-label="Password" secureTextEntry={!show} autoCapitalize="none" autoComplete={autoComplete} style={{ paddingRight: 64 }}
-              placeholder={joining ? 'Choose a password' : 'Enter your password'} value={password} onChangeText={setPassword} onSubmitEditing={submit} />
-            <Pressable role="button" aria-label={show ? 'Hide password' : 'Show password'} onPress={() => setShow(!show)}
-              style={{ position: 'absolute', right: 4, height: 44, paddingHorizontal: 10, justifyContent: 'center' }}>
-              <T size={13} w={500} color={c.muted}>{show ? 'Hide' : 'Show'}</T>
-            </Pressable>
-          </View>
-        </Field>
-        {joining && (
-          <Field label="Confirm password">
-            <Input aria-label="Confirm password" secureTextEntry={!show} autoCapitalize="none" autoComplete={autoComplete}
-              placeholder="Type it again" value={again} onChangeText={setAgain} onSubmitEditing={submit} />
+        <Card style={{ gap: 14 }}>
+          <Field label="Username" hint={joining && '3 to 30 letters, numbers, dots, dashes or underscores'}>
+            <Input aria-label="Username" autoCapitalize="none" autoCorrect={false} autoComplete="username" maxLength={joining ? 30 : undefined}
+              placeholder={joining ? 'Choose a username' : 'Enter your username'} value={username} onChangeText={setUsername} onSubmitEditing={submit} />
           </Field>
-        )}
-        {inviteRequired && (
-          <Field label="Invite code" hint="Ask the owner of this app for it">
-            <Input aria-label="Invite code" autoCapitalize="none" autoCorrect={false} autoComplete="off"
-              placeholder="Enter your invite code" value={invite} onChangeText={setInvite} onSubmitEditing={submit} />
+          <Field label="Password" hint={joining && 'At least 8 characters'}>
+            <View style={{ justifyContent: 'center' }}>
+              <Input aria-label="Password" secureTextEntry={!show} autoCapitalize="none" autoComplete={autoComplete} style={{ paddingRight: 64 }}
+                placeholder={joining ? 'Choose a password' : 'Enter your password'} value={password} onChangeText={setPassword} onSubmitEditing={submit} />
+              <Pressable role="button" aria-label={show ? 'Hide password' : 'Show password'} onPress={() => setShow(!show)}
+                style={{ position: 'absolute', right: 4, height: 42, paddingHorizontal: 10, justifyContent: 'center' }}>
+                <T size={13} w={500} color={c.muted}>{show ? 'Hide' : 'Show'}</T>
+              </Pressable>
+            </View>
           </Field>
-        )}
-        <ErrorText>{error}</ErrorText>
-        <Button height={52} title={busy ? 'One moment…' : title} disabled={busy} onPress={submit} />
+          {joining && (
+            <Field label="Confirm password">
+              <Input aria-label="Confirm password" secureTextEntry={!show} autoCapitalize="none" autoComplete={autoComplete}
+                placeholder="Type it again" value={again} onChangeText={setAgain} onSubmitEditing={submit} />
+            </Field>
+          )}
+          {inviteRequired && (
+            <Field label="Invite code" hint="Ask the owner of this app for it">
+              <Input aria-label="Invite code" autoCapitalize="none" autoCorrect={false} autoComplete="off"
+                placeholder="Enter your invite code" value={invite} onChangeText={setInvite} onSubmitEditing={submit} />
+            </Field>
+          )}
+          <ErrorText>{error}</ErrorText>
+          <Button title={busy ? 'One moment…' : title} disabled={busy} onPress={submit} />
+        </Card>
         <View style={[s.row, { justifyContent: 'center', gap: 6 }]}>
-          <T size={14} color={c.muted}>{joining ? 'Already have an account?' : 'New here?'}</T>
+          <T size={13} color={c.muted}>{joining ? 'Already have an account?' : 'New here?'}</T>
           <Pressable role="button" disabled={busy} onPress={switchPage} hitSlop={12}>
-            <T size={14} w={600} color={c.lime}>{joining ? 'Log in' : 'Create an account'}</T>
+            <T size={13} w={600} color={c.lime}>{joining ? 'Log in' : 'Create an account'}</T>
           </Pressable>
         </View>
-      </Card>
+      </View>
     </ScrollView>
   );
 }

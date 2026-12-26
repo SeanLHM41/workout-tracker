@@ -5,24 +5,24 @@ import {
 import { Link } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { c, font, WIDE } from './theme';
+import { c, font, gradient, mix, surface, WIDE } from './theme';
 
 export const useWide = () => useWindowDimensions().width >= WIDE;
 
-export function T({ size = 15, w = 400, color = c.text, style, ...props }) {
+export function T({ size = 14, w = 400, color = c.text, style, ...props }) {
   return <Text {...props} style={[{ fontFamily: font[w], fontSize: size, color }, style]} />;
 }
 
 export function H1({ children, size }) {
   const wide = useWide();
   return (
-    <T role="heading" aria-level={1} w="d700" size={size ?? (wide ? 34 : 30)} style={{ letterSpacing: -0.5 }}>
+    <T role="heading" aria-level={1} w="d700" size={size ?? (wide ? 28 : 24)} style={{ letterSpacing: -0.5 }}>
       {children}
     </T>
   );
 }
 
-export const H2 = (props) => <T role="heading" aria-level={2} w={600} color={c.muted} {...props} />;
+export const H2 = (props) => <T role="heading" aria-level={2} w="d600" size={15} {...props} />;
 
 const PATHS = {
   dumbbell: 'M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12',
@@ -35,6 +35,7 @@ const PATHS = {
   up: 'M6 15l6-6 6 6',
   left: 'M15 6l-6 6 6 6',
   right: 'M9 6l6 6-6 6',
+  timer: 'M12 9.5V13l2.5 2M9.5 2h5M12 2v3',
   note: 'M5 4h14v11l-5 5H5zM14 20v-5h5',
   search: 'M20 20l-4-4',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
@@ -46,6 +47,7 @@ export function Icon({ name, size = 20, color = c.text, stroke = 2 }) {
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={stroke}
       strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {name === 'clock' && <Circle cx="12" cy="12" r="9" />}
+      {name === 'timer' && <Circle cx="12" cy="13" r="8" />}
       {name === 'search' && <Circle cx="11" cy="11" r="7" />}
       <Path d={PATHS[name]} />
     </Svg>
@@ -54,10 +56,45 @@ export function Icon({ name, size = 20, color = c.text, stroke = 2 }) {
 
 // The faint dumbbell behind the coloured cards
 export const Watermark = () => (
-  <View style={{ position: 'absolute', right: -18, top: -22, opacity: 0.13, pointerEvents: 'none', transform: [{ rotate: '-20deg' }] }}>
-    <Icon name="dumbbell" size={170} color={c.onLime} />
+  <View style={{ position: 'absolute', right: -18, top: -26, opacity: 0.15, pointerEvents: 'none', transform: [{ rotate: '-20deg' }] }}>
+    <Icon name="dumbbell" size={150} color={c.onLime} />
   </View>
 );
+
+// The coloured card at the top of a screen
+export const Banner = ({ accent, title, note, level, children }) => (
+  <View style={[s.banner, gradient(`linear-gradient(150deg, ${mix(accent, '#ffffff', 0.82)}, ${accent} 45%, ${mix(accent, '#000000', 0.82)})`, accent)]}>
+    <Watermark />
+    <View style={s.between}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T {...(level && { role: 'heading', 'aria-level': level })} w="d700" size={21} color={c.onLime}>{title}</T>
+        <T size={13} w={500} color={c.onLime}>{note}</T>
+      </View>
+      {children}
+    </View>
+  </View>
+);
+
+// A small coloured square with a dumbbell
+export const Tile = ({ accent }) => (
+  <View style={{ width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: mix(accent, c.card, 0.18) }}>
+    <Icon name="dumbbell" size={19} color={accent} />
+  </View>
+);
+
+// How many sets are done, as a ring that fills up
+export function Ring({ done, total }) {
+  const length = 2 * Math.PI * 16;
+  return (
+    <View role="img" aria-label={`${done} of ${total} sets done`} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={36} height={36} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }} aria-hidden>
+        <Circle cx={18} cy={18} r={16} fill="none" stroke={c.border} strokeWidth={3.5} />
+        {done > 0 && <Circle cx={18} cy={18} r={16} fill="none" stroke={c.lime} strokeWidth={3.5} strokeDasharray={[(length * done) / total, length]} />}
+      </Svg>
+      <T w="d600" size={11}>{done}/{total}</T>
+    </View>
+  );
+}
 
 export const Card = ({ style, ...props }) => <View {...props} style={[s.card, style]} />;
 
@@ -70,18 +107,18 @@ export function LinkBox({ href, style, children, ...props }) {
   );
 }
 
-export const TextLink = ({ href, children, size = 14 }) => (
-  <Link href={href} style={{ fontFamily: font[400], fontSize: size, color: c.lime }}>{children}</Link>
+export const TextLink = ({ href, children, size = 13 }) => (
+  <Link href={href} style={{ fontFamily: font[500], fontSize: size, color: c.lime }}>{children}</Link>
 );
 
-// kind: primary (lime), danger, outline, soft, dashed
+// kind: primary (lime), danger, outline, soft, softDanger, add
 export function Button({ title, icon, kind = 'primary', height = 44, disabled, style, ...props }) {
-  const color = { primary: c.onLime, danger: c.onLime, outline: c.text, soft: c.text, dashed: c.lime }[kind];
+  const color = { primary: c.onLime, danger: c.onLime, outline: c.text, soft: c.text, softDanger: c.error, add: c.lime }[kind];
   return (
     <Pressable role="button" disabled={disabled} {...props}
       style={({ pressed }) => [s.button, s[kind], { height, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, style]}>
       {icon && <Icon name={icon} size={18} color={color} stroke={2.4} />}
-      <T w={['primary', 'danger', 'dashed'].includes(kind) ? 600 : 500} color={color}>{title}</T>
+      <T w={600} color={color}>{title}</T>
     </Pressable>
   );
 }
@@ -117,30 +154,33 @@ export function Status({ error, onRetry }) {
   );
 }
 
+// A soft coloured light at the top of a screen
+export const glow = (accent) => gradient(`radial-gradient(420px 280px at 50% -60px, ${mix(accent, c.bg, 0.17)}, ${c.bg})`, c.bg);
+
 // footer stays at the bottom of the screen while the page scrolls
-export function Page({ children, footer, gap = 24 }) {
+export function Page({ children, footer, gap = 12, accent = c.lime }) {
   const wide = useWide();
   const page = (
     <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
-      contentContainerStyle={wide ? { paddingVertical: 40, paddingHorizontal: 32 } : { paddingTop: 28, paddingHorizontal: 20, paddingBottom: 24 }}>
+      contentContainerStyle={wide ? { paddingVertical: 40, paddingHorizontal: 32 } : { paddingTop: 24, paddingHorizontal: 16, paddingBottom: 16 }}>
       <View style={{ width: '100%', maxWidth: 1040, alignSelf: 'center', gap }}>{children}</View>
     </ScrollView>
   );
-  return <View style={{ flex: 1 }}>{page}{footer}</View>;
+  return <View style={[{ flex: 1 }, glow(accent)]}>{page}{footer}</View>;
 }
 
 // Full screen on phones, a centred card on wider screens
-export function Dialog({ title, onClose, children }) {
+export function Dialog({ title, onClose, accent = c.lime, children }) {
   const wide = useWide();
   const insets = useSafeAreaInsets();
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <View style={[s.backdrop, wide && { padding: 32 }]}>
         <View aria-label={title}
-          style={[s.dialog, wide ? s.dialogWide : { flex: 1, paddingTop: 20 + insets.top, paddingBottom: 20 + insets.bottom }]}>
+          style={[s.dialog, glow(accent), wide ? s.dialogWide : { flex: 1, paddingTop: 20 + insets.top, paddingBottom: 20 + insets.bottom }]}>
           <View style={s.between}>
-            <T role="heading" aria-level={1} w="d700" size={24}>{title}</T>
-            <Pressable role="button" aria-label="Close" onPress={onClose} style={s.close}><Icon name="close" /></Pressable>
+            <T role="heading" aria-level={1} w="d700" size={21}>{title}</T>
+            <Pressable role="button" aria-label="Close" onPress={onClose} style={s.close}><Icon name="close" color={c.muted} /></Pressable>
           </View>
           {children}
         </View>
@@ -165,10 +205,13 @@ export function ConfirmHost() {
       <View style={[s.backdrop, { padding: 24 }]}>
         <Pressable aria-hidden tabIndex={-1} onPress={() => answer(false)} style={[StyleSheet.absoluteFill, { cursor: 'auto' }]} />
         <View role="alertdialog" aria-label={question.message} style={s.confirm}>
-          <T w="d600" size={19} style={{ lineHeight: 26 }}>{question.message}</T>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button kind="soft" height={48} title="Cancel" style={{ flex: 1 }} onPress={() => answer(false)} />
-            <Button kind={question.action === 'Delete' ? 'danger' : 'primary'} height={48} title={question.action} style={{ flex: 1 }} onPress={() => answer(true)} />
+          {question.action === 'Delete' && (
+            <View style={[s.iconButton, { backgroundColor: mix(c.error, c.card, 0.16) }]}><Icon name="trash" size={21} color={c.error} /></View>
+          )}
+          <T w="d600" size={16} style={{ lineHeight: 22, textAlign: 'center' }}>{question.message}</T>
+          <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
+            <Button kind="soft" title="Cancel" style={{ flex: 1 }} onPress={() => answer(false)} />
+            <Button kind={question.action === 'Delete' ? 'danger' : 'primary'} title={question.action} style={{ flex: 1 }} onPress={() => answer(true)} />
           </View>
         </View>
       </View>
@@ -189,21 +232,23 @@ export const confirm = (message, action) =>
 export const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  card: { backgroundColor: c.card, borderWidth: 1, borderColor: c.border, borderRadius: 16, padding: 20, gap: 14 },
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 18, borderRadius: 12 },
-  primary: { backgroundColor: c.lime },
-  danger: { backgroundColor: c.error },
-  outline: { borderWidth: 1, borderColor: c.border },
-  soft: { backgroundColor: c.raised },
-  dashed: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.strong, borderRadius: 14 },
+  card: { ...surface, borderRadius: 18, padding: 14, gap: 10 },
+  banner: { minHeight: 104, padding: 16, borderRadius: 20, overflow: 'hidden', justifyContent: 'flex-end' },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 16, borderRadius: 13 },
+  primary: gradient('linear-gradient(180deg, #E2FB74, #C9E94A)', c.lime),
+  danger: gradient('linear-gradient(180deg, #FFAD9E, #FF8C79)', c.error),
+  outline: { borderWidth: 1.5, borderColor: c.strong },
+  soft: { backgroundColor: c.raised, boxShadow: surface.boxShadow },
+  softDanger: { backgroundColor: c.raised, boxShadow: surface.boxShadow },
+  add: { borderWidth: 1.5, borderColor: c.strong },
   input: {
-    height: 48, minWidth: 0, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.border,
-    backgroundColor: c.raised, color: c.text, fontFamily: font[400], fontSize: 16,
+    height: 44, minWidth: 0, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent',
+    backgroundColor: c.raised, color: c.text, fontFamily: font[400], fontSize: 16, // any smaller and iPhones zoom in when you tap the box
   },
   backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
-  dialog: { width: '100%', padding: 20, gap: 16, backgroundColor: c.bg },
-  dialogWide: { maxWidth: 480, maxHeight: '100%', padding: 24, borderRadius: 20, borderWidth: 1, borderColor: c.border },
-  iconButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  confirm: { width: '100%', maxWidth: 380, padding: 22, gap: 22, borderRadius: 22, borderWidth: 1, borderColor: c.border, backgroundColor: c.card },
-  close: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
+  dialog: { width: '100%', padding: 16, gap: 12 },
+  dialogWide: { maxWidth: 480, maxHeight: '100%', padding: 20, borderRadius: 20, borderWidth: 1, borderColor: c.border },
+  iconButton: { width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  confirm: { ...surface, width: '100%', maxWidth: 360, padding: 16, paddingTop: 18, gap: 14, borderRadius: 20, alignItems: 'center' },
+  close: { width: 44, height: 44, borderRadius: 13, backgroundColor: c.raised, alignItems: 'center', justifyContent: 'center' },
 });
